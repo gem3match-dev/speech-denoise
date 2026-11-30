@@ -1,0 +1,9 @@
+﻿include core.c
+exclude core.pyx
+include README.md
+include LICENSE
+include BENCHMARK.txt
+global-exclude *.pyc
+global-exclude *.wav
+global-exclude *.flac
+global-exclude __pycache__

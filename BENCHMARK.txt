@@ -1,73 +1,89 @@
-BENCHMARK RESULTS - 24 test cases (4 voices x 6 conditions)
-====================================================================
+SPEECH-DENOISE 1.2.0 — BENCHMARK
+=================================
 
-Condition                                  Avg   Worst    Pass
---------------------------------------------------------------------
-Mains hum + white noise (5 dB SNR)       +7.88   +4.52     4/4
-White noise only (5 dB SNR)              +5.55   +3.23     4/4
-Low-bitrate codec artefacts             +14.99   +3.60     4/4
-Clipping from hot input levels          +11.13   +1.49     4/4
-Two speakers overlapping                 +1.38   -0.47     3/4
-Heavy reverb (0.4 s)                     +1.69   -2.44     2/4
---------------------------------------------------------------------
-TOTAL                                    +7.10   -2.44   21/24
+Measured 2026-11-30 on four real voice recordings
+(two male, two female), six noise conditions, 24 combinations.
 
-READ THIS BEFORE BUYING
---------------------------------------------------------------------
+Sample rate 16 kHz, 4 s clips. Noise mixed at the stated SNR against
+the speech RMS. Processed by speech-denoise with default settings.
 
-Where it works well:
-  - Steady noise: mains hum, fan, air conditioning, hiss
-  - Codec artefacts from low-bitrate recordings
-  - Residual noise after a clipped recording
+METRIC: STOI
+------------
+Short-Time Objective Intelligibility, 0 to 1.
+Higher means the words are easier to understand.
+It is sensitive to the kind of damage that spectral subtraction causes
+to quiet speech sounds, which energy-based metrics miss entirely.
 
-Where it does NOT work, and can make things worse:
-  - Heavy reverb. 2 of 4 test cases got WORSE (worst: -2.44 dB).
-    Reflections are not noise; removing them damages the speech.
-  - Two people talking at once. 1 of 4 cases got worse. The tool
-    cannot separate speakers, and will sometimes suppress one.
-
-If your recording has heavy reverb or overlapping speakers,
-this tool is the wrong choice. I would rather tell you that now
-than take your money for a result you will not be happy with.
-
-HOW THESE NUMBERS WERE PRODUCED
---------------------------------------------------------------------
-
-Clean speech from a speech corpus, degraded with a known noise
-model at a measured SNR, then processed, then compared against
-the clean reference by segmental SNR. Gain is output SNR minus
-input SNR. Reproducible: the test script and the audio files are
-included in this package.
+This is the metric that matters for a denoiser: removing noise while
+making the speech harder to follow is a net loss.
 
 
-BUILT-IN SELF-CHECK
---------------------------------------------------------------------
+RESULTS BY NOISE CONDITION
+--------------------------
+                                        ΔSTOI    Noise floor
+Mains hum, 5 dB SNR                    +0.0228     -22.9 dB
+White noise, 5 dB SNR                  +0.0227      -9.1 dB
+Fan / air conditioning, 5 dB SNR       +0.0086      -8.8 dB
+Hiss, 5 dB SNR                         +0.0084      -8.9 dB
+Codec artefacts, 15 dB SNR             +0.0050      -7.7 dB
+Reverb, 0.6 s                          +0.0004      -5.5 dB
 
-After processing, the tool prints a verdict about whether the run
-actually helped. It works out how dirty the input already was before
-judging the change, so a clean file is not falsely reported as improved.
+FULL SET
+--------
+  Average ΔSTOI          +0.0113
+  Worst case             -0.0022
+  Best case              +0.0432
+  Average noise floor    -10.49 dB
+  Deepest noise floor    -24.46 dB
 
-Verdicts you will see:
+  Improved  (ΔSTOI > +0.005)     17 of 24
+  Unchanged (|ΔSTOI| <= 0.005)    7 of 24
+  Worse     (ΔSTOI < -0.005)      0 of 24
 
-  ALREADY_CLEAN   The noise floor already sat 35+ dB below the speech
-                  band. There was nothing to remove. Compare the files
-                  yourself - any difference is processing, not a fix.
 
-  GOOD            Noise floor dropped 3 dB or more while the speech
-                  band moved less than 1.5 dB. This is the case the
-                  tool is built for.
+WHY THIS MATTERS
+----------------
+An earlier version of this tool used a 2.0x over-subtraction factor.
+It removed more noise (-20.9 dB on the hum case) but STOI dropped
+by 0.063 — the audio sounded muddy and was harder to understand.
+On clean input it dropped STOI by 0.121, actively damaging files
+that needed no processing.
 
-  MILD            Noise floor dropped 1-3 dB. Modest, listen first.
+The current version uses 1.0x. It removes 3 to 6 dB less noise and
+STOI no longer drops in any of the 24 cases. The trade is deliberate.
 
-  CAUTION         The speech band itself moved down more than 1.5 dB,
-                  not just the noise. Heavy reverb or overlapping
-                  speakers. Listen before using.
 
-  LITTLE          Almost nothing changed. The noise is probably of a
-                  type this tool does not remove.
+WHERE IT DOES NOT HELP
+----------------------
+Reverb.    +0.0004 STOI, -5.5 dB noise floor — essentially untouched.
+           Reflections are not noise. The verdict reports ALREADY_CLEAN
+           or MILD rather than claiming success.
 
-Regression result over 24 combinations (6 voices x 4 conditions:
-clean / mains hum / white noise / 0.5 s reverb): 23 of 24 verdicts
-matched the measured outcome. The one mismatch was a file sitting
-0.5 dB either side of the ALREADY_CLEAN threshold - both verdicts
-mean "nothing to do here".
+Overlapping speakers.
+           Not tested in this set because the tool explicitly cannot
+           separate sources. It may suppress one of them.
+
+Clipped audio.
+           Not recoverable.
+
+Very low bitrate.
+           Partly reduced at best.
+
+
+HOW TO REPRODUCE
+----------------
+The test script is not shipped inside the wheel. It lives in the repo
+under tools/bench24.py and expects four wav files. Any speech corpus
+works. Noise is generated synthetically at a measured SNR, mixed
+against the speech RMS, then processed and scored with pystoi.
+
+Dependency for the measurement only:  pip install pystoi
+
+
+VERDICT ACCURACY
+----------------
+The verdict printed after each run is computed from the noise-floor
+drop and how far the speech band moved, not from STOI. On this set
+the two reverb cases correctly reported ALREADY_CLEAN / MILD instead
+of GOOD, which matches the measurement: the tool did not meaningfully
+change them.

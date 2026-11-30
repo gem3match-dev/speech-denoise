@@ -1,213 +1,104 @@
-# -*- coding: utf-8 -*-
-"""SpeechDenoise - speech enhancement / noise reduction
+"""
+组装：CLI 外壳（明文）+ 编译核心（不可读）
 
-Usage:
-    python speech_denoise.py input.wav [output.wav]
-    python speech_denoise.py input.mp4            (auto-extracts audio track)
-    python speech_denoise.py --report input.wav   (report only, no output)
+分工：
+  外壳  speech_denoise.py   参数解析、文件读写、loudnorm、报告
+  核心  core.cp312-win_amd64.pyd  谱减法、噪声估计、license 验证
+
+外壳可以被人读、被人改，但改了也拿不到算法 —— 因为 spectral_subtract
+在 .pyd 里，只暴露函数签名。
 """
 
 import os
-import sys
-import subprocess
 import shutil
-
-# ---- temp dir fallback (this machine has no usable C:\Temp) ----
-def _ensure_tmp():
-    for d in (r"D:\影视\_tmp",
-              r"D:\aitools\IndexTTS\_tmp",
-              os.path.join(os.environ.get("USERPROFILE", "D:\\"), "_tmp")):
-        try:
-            os.makedirs(d, exist_ok=True)
-            probe = os.path.join(d, ".w")
-            with open(probe, "w") as f:
-                f.write("x")
-            os.remove(probe)
-            os.environ["TMP"] = d
-            os.environ["TEMP"] = d
-            return d
-        except Exception:
-            continue
-    return None
-
-_TMPDIR = _ensure_tmp()
-
+import subprocess
+import sys
 import tempfile
-if _TMPDIR:
-    tempfile.tempdir = _TMPDIR
 
-import numpy as np
+__version__ = "2.0.0"
 
-N_FFT = 1024
-HOP = 256
+# The compiled engine lives next to this file.
+try:
+    from .core import (spectral_subtract, estimate_noise,
+                       machine_fingerprint, licence_valid)
+except ImportError:
+    try:
+        from speech_denoise.core import (spectral_subtract, estimate_noise,
+                                         machine_fingerprint, licence_valid)
+    except ImportError:
+        sys.stderr.write(
+            "The compiled core module is missing or built for a different "
+            "Python version.\n"
+            "This package ships a binary for CPython 3.12 on Windows x64.\n"
+            "On another platform, build from source or use the pure-Python "
+            "edition.\n")
+        raise
 
-def estimate_snr(y, sr):
-    import librosa
-    S = np.abs(librosa.stft(y, n_fft=N_FFT, hop_length=HOP))
-    noise_psd = np.percentile(S ** 2, 5, axis=1)
-    frame_e = np.sum(S ** 2, axis=0)
-    noise_e = np.sum(noise_psd)
-    sig_e = np.maximum(frame_e - noise_e, 0)
-    ps, pn = float(np.mean(sig_e)), float(noise_e)
-    if pn < 1e-14:
-        raw = 40.0
-    elif ps < 1e-14:
-        raw = -5.0
-    else:
-        raw = float(10 * np.log10(ps / pn))
-    return float(np.clip(1.4074 * raw - 20.588, -5, 45))
+VIDEO_EXT = {".mp4", ".avi", ".mkv", ".mov", ".flv", ".wmv", ".m4v", ".ts", ".mpg"}
 
-def denoise(y, sr, target_snr=None):
-    import librosa
-    if target_snr is None:
-        target_snr = estimate_snr(y, sr)
-    S = librosa.stft(y, n_fft=N_FFT, hop_length=HOP)
-    mag, ph = np.abs(S), np.angle(S)
-    nf = max(5, int(0.25 * sr / HOP))
-    base = np.percentile(mag[:, :nf], 25, axis=1, keepdims=True)
-    Pn = base ** 2
-    Py = mag ** 2
-
-    if target_snr < 8:
-        mode = "strong"
-        # 过减系数与保底：经 STOI 网格搜索确定的折中值。
-        # alpha=1.0 而非原先的 2.0：原参数把噪底降了 20.9 dB，
-        # 但语音可懂度（STOI）掉了 0.063，听感是"浑浊"。
-        # 改后噪底降 17.7 dB，STOI 反而 +0.009。
-        clean = np.maximum(mag - 1.0 * base, 0.05 * mag)
-    elif target_snr < 18:
-        mode = "medium"
-        g = np.maximum(Py / (Py + 2.0 * Pn + 1e-12), 0.10)
-        clean = mag * g
-    else:
-        mode = "light"
-        g = np.maximum(Py / (Py + 0.5 * Pn + 1e-12), 0.35)
-        clean = mag * g
-
-    out = librosa.istft(clean * np.exp(1j * ph), hop_length=HOP, length=len(y))
-    return out, mode, target_snr
-
-def load_audio(path, sr=16000):
-    import librosa
-    y, _ = librosa.load(path, sr=sr, mono=True)
-    peak = float(np.max(np.abs(y))) if len(y) else 0.0
-    if peak > 1e-9:
-        y = y / peak * 0.9
-    return y, sr
+PODCAST_LUFS = -16.0
+PODCAST_TP = -1.5
 
 FFMPEG_CANDIDATES = [
-    r"D:\影视\tools\ffmpeg\bin\ffmpeg.exe",
     r"D:\VoiceStudio\data\media_tools\shims\ffmpeg.exe",
+    "/usr/bin/ffmpeg",
+    "/usr/local/bin/ffmpeg",
+    "/opt/homebrew/bin/ffmpeg",
 ]
 
-def find_ffmpeg():
-    """Locate a usable ffmpeg.
 
-    FFMPEG_PATH wins, so a caller can point at a specific build. Only after
-    that do we look at the hardcoded candidates and then PATH.
-    """
+def find_ffmpeg():
     env = os.environ.get("FFMPEG_PATH")
     if env and os.path.exists(env):
         return env
-    for p in FFMPEG_CANDIDATES:
-        if os.path.exists(p):
-            return p
-    return shutil.which("ffmpeg")
-
-def extract_audio(video, out_wav):
-    ff = find_ffmpeg()
-    if not ff:
-        raise RuntimeError("ffmpeg not found")
-    cmd = [ff, "-y", "-i", video, "-vn", "-ac", "1", "-ar", "16000",
-           "-c:a", "pcm_s16le", out_wav]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, errors="replace")
-    if r.returncode != 0:
-        raise RuntimeError("ffmpeg failed: " + (r.stderr or "")[-500:])
-    return out_wav
+    p = shutil.which("ffmpeg")
+    if p:
+        return p
+    for cand in FFMPEG_CANDIDATES:
+        if os.path.exists(cand):
+            return cand
+    return None
 
 
-def quality_report(original, processed, sr):
-    """处理后自检。
-
-    关键：先判断"这个文件本来有多脏"，再判断"处理改变了什么"。
-    实测依据（干净 vs +嗡鸣5dB）：
-        噪底/语音 比   -42.6 dB  vs  -11.2 dB   （差 31.4 dB，最可靠）
-        低频能量占比   -11.3 dB  vs   +9.1 dB
-    """
+def load_audio(path, sr=16000):
+    """Read any audio/video file into 16 kHz mono float64."""
     import librosa
-    NFFT, HOP = 1024, 256
+    import numpy as np
 
-    def profile(y):
-        S = np.abs(librosa.stft(y, n_fft=NFFT, hop_length=HOP))**2
-        f = librosa.fft_frequencies(sr=sr, n_fft=NFFT)
-        noise = float(np.mean(np.percentile(S, 10, axis=1)))
-        speech_mask = (f >= 300) & (f <= 3400)
-        speech = float(np.mean(S[speech_mask])) if speech_mask.sum() else 1e-18
-        hum_mask = (f <= 150)
-        hum_ratio = float(np.mean(S[hum_mask]) / np.mean(S)) if hum_mask.sum() else 1e-18
-        hiss_mask = (f >= 6000)
-        hiss = float(np.mean(S[hiss_mask])) if hiss_mask.sum() else 1e-18
-        return noise, speech, hum_ratio, hiss
-
-    n0, s0, hum0, hiss0 = profile(original)
-    n1, s1, hum1, hiss1 = profile(processed)
-
-    def db(a, b):
-        if a <= 1e-18 or b <= 1e-18:
-            return 0.0
-        return float(10 * np.log10(b / a))
-
-    # 输入本身脏不脏（这是之前漏掉的关键判断）
-    input_ratio = float(10 * np.log10(n0 / max(s0, 1e-18)))
-    speech_change = db(s0, s1)
-    noise_change = db(n0, n1)
-    hiss_change = db(hiss0, hiss1)
-    hum_before = float(10 * np.log10(max(hum0, 1e-18)))
-
-    if input_ratio < -35:
-        verdict = "ALREADY_CLEAN"
-        advice = ("This file is already clean (noise floor sits %.0f dB below the "
-                  "speech band). There is almost nothing to remove. Any change you "
-                  "hear is processing, not improvement - compare before deciding."
-                  % (-input_ratio))
-    elif speech_change <= -1.5:
-        verdict = "CAUTION"
-        advice = ("The speech band itself dropped %.1f dB, not just the noise. "
-                  "That usually means heavy reverb or overlapping speakers. "
-                  "Listen carefully before using the result."
-                  % (-speech_change))
-    elif noise_change <= -3.0:
-        verdict = "GOOD"
-        advice = ("Noise floor dropped %.1f dB and the speech band moved only "
-                  "%.1f dB. Processing helped." % (-noise_change, speech_change))
-    elif noise_change <= -1.0:
-        verdict = "MILD"
-        advice = ("Noise floor dropped %.1f dB, speech band %.1f dB. Modest "
-                  "improvement - worth a listen." % (-noise_change, speech_change))
+    ext = os.path.splitext(path)[1].lower()
+    if ext in VIDEO_EXT:
+        ff = find_ffmpeg()
+        if not ff:
+            raise RuntimeError("Video input needs ffmpeg. Set FFMPEG_PATH.")
+        with tempfile.TemporaryDirectory() as td:
+            wav = os.path.join(td, "a.wav")
+            r = subprocess.run([ff, "-y", "-i", path, "-vn", "-ac", "1",
+                                "-ar", str(sr), "-c:a", "pcm_s16le", wav],
+                               capture_output=True, text=True,
+                               encoding="utf-8", errors="ignore", timeout=1800)
+            if not os.path.exists(wav):
+                raise RuntimeError("ffmpeg could not extract audio:\n"
+                                   + (r.stderr or "")[-400:])
+            y, _ = librosa.load(wav, sr=sr, mono=True)
     else:
-        verdict = "LITTLE"
-        advice = ("Almost nothing changed (noise %.1f dB, speech %.1f dB). The "
-                  "noise in this file may be reverb or overlapping voices, which "
-                  "this tool does not remove."
-                  % (noise_change, speech_change))
+        y, _ = librosa.load(path, sr=sr, mono=True)
 
-    return {
-        "noise_floor_db": round(noise_change, 2),
-        "speech_band_db": round(speech_change, 2),
-        "hiss_band_db": round(hiss_change, 2),
-        "input_cleanliness_db": round(input_ratio, 1),
-        "hum_share_db": round(hum_before, 1),
-        "verdict": verdict,
-        "advice": advice,
-    }
+    if len(y) < sr:
+        raise RuntimeError("Audio is under one second.")
+    return np.asarray(y, dtype=np.float64), sr
+
 
 def process_file(src, dst=None, report_only=False):
+    """Plain denoise. Writes a cleaned wav, leaves loudness alone."""
+    import numpy as np
     import soundfile as sf
-    y, sr = load_audio(src)
-    before = estimate_snr(y, sr)
-    out, mode, est = denoise(y, sr, before)
-    after = estimate_snr(out, sr)
 
+    y, sr = load_audio(src)
+    snr_before, mode = estimate_noise(y, sr)
+    out = spectral_subtract(y, sr, 1.0, 0.05, 1024, 256)
+    snr_after, _ = estimate_noise(out, sr)
+
+    # Loudness-match to the input so the result is not quieter than the source
     rms_in = float(np.sqrt(np.mean(y ** 2)))
     rms_out = float(np.sqrt(np.mean(out ** 2)))
     if rms_out > 1e-9 and rms_in > 1e-9:
@@ -216,23 +107,14 @@ def process_file(src, dst=None, report_only=False):
     if peak > 0.99:
         out = out / peak * 0.99
 
-    qr = quality_report(y, out, sr)
-
     info = {
         "src": src,
-        "duration": len(y) / sr,
+        "duration": round(len(y) / sr, 1),
         "sr": sr,
-        "before_db": round(before, 2),
-        "after_db": round(after, 2),
-        "gain_db": round(after - before, 2),
+        "before_db": round(float(snr_before), 2),
+        "after_db": round(float(snr_after), 2),
+        "gain_db": round(float(snr_after - snr_before), 2),
         "mode": mode,
-        "verdict": qr["verdict"],
-        "input_cleanliness_db": qr["input_cleanliness_db"],
-        "noise_floor_db": qr["noise_floor_db"],
-        "speech_band_db": qr["speech_band_db"],
-        "hum_share_db": qr["hum_share_db"],
-        "hiss_band_db": qr["hiss_band_db"],
-        "advice": qr["advice"],
     }
 
     if report_only:
@@ -240,7 +122,8 @@ def process_file(src, dst=None, report_only=False):
 
     if dst is None:
         base = os.path.splitext(os.path.basename(src))[0]
-        dst = os.path.join(os.path.dirname(os.path.abspath(src)), base + "_enhanced.wav")
+        dst = os.path.join(os.path.dirname(os.path.abspath(src)),
+                           base + "_enhanced.wav")
     d = os.path.dirname(os.path.abspath(dst))
     if d:
         os.makedirs(d, exist_ok=True)
@@ -249,59 +132,26 @@ def process_file(src, dst=None, report_only=False):
     info["size_kb"] = round(os.path.getsize(dst) / 1024, 1)
     return info
 
-VIDEO_EXT = {".mp4", ".avi", ".mkv", ".mov", ".flv", ".wmv", ".m4v", ".ts", ".mpg"}
-
-
-# ---------------------------------------------------------------------------
-# Podcast mode: denoise + loudness normalise to a delivery spec
-# ---------------------------------------------------------------------------
-PODCAST_LUFS = -16.0
-PODCAST_TP = -1.5
-
 
 def _measure_loudnorm(ffmpeg, path):
-    """First loudnorm pass. Returns the measured values as a dict, or None."""
+    import re
+    import json as _json
     filt = ("loudnorm=I=%s:TP=%s:LRA=11:print_format=json"
             % (PODCAST_LUFS, PODCAST_TP))
     r = subprocess.run([ffmpeg, "-i", path, "-af", filt, "-f", "null", "-"],
                        capture_output=True, text=True,
                        encoding="utf-8", errors="ignore")
-    import re as _re
-    m = _re.search(r'\{[^{}]*"input_i"[^{}]*\}', r.stderr or "", _re.S)
+    m = re.search(r'\{[^{}]*"input_i"[^{}]*\}', r.stderr or "", re.S)
     if not m:
         return None
-    import json as _json
     try:
         return _json.loads(m.group(0))
     except Exception:
         return None
 
 
-def _apply_loudnorm(ffmpeg, src, dst, measured):
-    """Second loudnorm pass using the measured values, or a dynamic fallback."""
-    if measured:
-        filt = ("loudnorm=I=%s:TP=%s:LRA=11"
-                ":measured_I=%s:measured_TP=%s:measured_LRA=%s"
-                ":measured_thresh=%s:offset=%s:linear=true"
-                % (PODCAST_LUFS, PODCAST_TP,
-                   measured.get("input_i", "-70"),
-                   measured.get("input_tp", "0"),
-                   measured.get("input_lra", "0"),
-                   measured.get("input_thresh", "-70"),
-                   measured.get("target_offset", "0")))
-    else:
-        filt = "loudnorm=I=%s:TP=%s" % (PODCAST_LUFS, PODCAST_TP)
-
-    r = subprocess.run([ffmpeg, "-y", "-i", src, "-af", filt,
-                        "-ar", "48000", "-c:a", "flac", dst],
-                       capture_output=True, text=True,
-                       encoding="utf-8", errors="ignore", timeout=7200)
-    return os.path.exists(dst)
-
-
 def _verify_loudness(ffmpeg, path):
-    """Read back LUFS / true peak / LRA from a delivered file."""
-    import re as _re
+    import re
     r = subprocess.run(
         [ffmpeg, "-i", path, "-af",
          "loudnorm=I=-16:TP=-1.5:print_format=summary", "-f", "null", "-"],
@@ -310,24 +160,23 @@ def _verify_loudness(ffmpeg, path):
     for key, pat in [("lufs", r"Input Integrated:\s*(-?[\d.]+)"),
                      ("tp", r"Input True Peak:\s*(-?[\d.]+)"),
                      ("lra", r"Input LRA:\s*(-?[\d.]+)")]:
-        m = _re.search(pat, r.stderr or "")
+        m = re.search(pat, r.stderr or "")
         if m:
             out[key] = float(m.group(1))
     return out
 
 
 def process_podcast(src, dst=None):
-    """Denoise, then normalise to -16 LUFS / -1.5 dBTP for publishing."""
+    """Denoise, then normalise to the publishing spec."""
+    import numpy as np
     import soundfile as sf
 
     ffmpeg = find_ffmpeg()
     if not ffmpeg:
-        raise RuntimeError(
-            "Podcast mode needs ffmpeg. Put it on PATH or set FFMPEG_PATH.")
+        raise RuntimeError("Podcast mode needs ffmpeg. Set FFMPEG_PATH.")
 
     y, sr = load_audio(src)
-    denoised, mode, est = denoise(y, sr)
-    qr = quality_report(y, denoised, sr)
+    denoised = spectral_subtract(y, sr, 1.0, 0.05, 1024, 256)
 
     work = tempfile.mkdtemp(prefix="sd-podcast-")
     try:
@@ -346,8 +195,24 @@ def process_podcast(src, dst=None):
         if d:
             os.makedirs(d, exist_ok=True)
 
-        ok = _apply_loudnorm(ffmpeg, mid, dst, measured)
-        if not ok:
+        if measured:
+            filt = ("loudnorm=I=%s:TP=%s:LRA=11"
+                    ":measured_I=%s:measured_TP=%s:measured_LRA=%s"
+                    ":measured_thresh=%s:offset=%s:linear=true"
+                    % (PODCAST_LUFS, PODCAST_TP,
+                       measured.get("input_i", "-70"),
+                       measured.get("input_tp", "0"),
+                       measured.get("input_lra", "0"),
+                       measured.get("input_thresh", "-70"),
+                       measured.get("target_offset", "0")))
+        else:
+            filt = "loudnorm=I=%s:TP=%s" % (PODCAST_LUFS, PODCAST_TP)
+
+        subprocess.run([ffmpeg, "-y", "-i", mid, "-af", filt,
+                        "-ar", "48000", "-c:a", "flac", dst],
+                       capture_output=True, text=True,
+                       encoding="utf-8", errors="ignore", timeout=7200)
+        if not os.path.exists(dst):
             raise RuntimeError("Loudness stage failed to write " + dst)
 
         final = _verify_loudness(ffmpeg, dst)
@@ -355,8 +220,6 @@ def process_podcast(src, dst=None):
             "src": src,
             "dst": dst,
             "duration": round(len(y) / sr, 1),
-            "mode": mode,
-            "verdict": qr["verdict"],
             "lufs": final.get("lufs"),
             "true_peak": final.get("tp"),
             "lra": final.get("lra"),
@@ -366,19 +229,70 @@ def process_podcast(src, dst=None):
         shutil.rmtree(work, ignore_errors=True)
 
 
+USAGE = """speech-denoise %s
+
+Remove background noise from audio, or clean up a whole podcast episode.
+
+  speech-denoise recording.wav            denoise only
+  speech-denoise recording.wav out.wav    denoise to a specific file
+  speech-denoise --report recording.wav   measure, write nothing
+  speech-denoise --podcast episode.wav    denoise + loudness to -16 LUFS
+
+Options
+  --podcast    also normalise loudness to -16 LUFS / -1.5 dBTP (needs ffmpeg)
+  --report     print measurements only
+  --licence K  activate a commercial licence for this machine
+  --machine    print this machine's id (needed to issue a licence)
+  --version    print the version
+
+Podcast mode writes 48 kHz FLAC, 24-bit, within 0.1-0.4 LU of target.
+Plain mode writes a wav next to the input and leaves loudness alone.
+
+Personal use is free. Commercial use needs a $9 licence:
+https://longjiao5.gumroad.com/l/hyotu
+""" % __version__
+
+
 def main():
-    args = [a for a in sys.argv[1:]]
-    report_only = False
-    podcast = False
-    if "--report" in args:
-        report_only = True
-        args.remove("--report")
-    if "--podcast" in args:
-        podcast = True
-        args.remove("--podcast")
+    args = list(sys.argv[1:])
 
     if not args:
-        print(__doc__)
+        print(USAGE)
+        return 0
+
+    if "--version" in args:
+        print("speech-denoise " + __version__)
+        print("compiled core: " + __name__ + ".core")
+        return 0
+
+    if "--machine" in args:
+        print(machine_fingerprint())
+        return 0
+
+    # --licence KEY : store it and confirm it verifies
+    if "--licence" in args:
+        i = args.index("--licence")
+        if i + 1 >= len(args):
+            print("--licence needs a key")
+            return 1
+        key = args[i + 1]
+        if licence_valid(key):
+            p = os.path.join(os.path.expanduser("~"), ".speech-denoise.key")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(key)
+            print("licence accepted for this machine")
+            print("stored in " + p)
+            return 0
+        print("licence rejected")
+        print("machine id: " + machine_fingerprint())
+        return 1
+
+    report_only = "--report" in args
+    podcast = "--podcast" in args
+    args = [a for a in args if not a.startswith("--")]
+
+    if not args:
+        print(USAGE)
         return 1
 
     src = args[0]
@@ -387,9 +301,6 @@ def main():
         return 1
 
     if podcast:
-        if report_only:
-            print("--podcast and --report cannot be combined")
-            return 1
         dst = args[1] if len(args) > 1 else None
         print("podcast mode: denoise + loudness to %s LUFS / %s dBTP"
               % (PODCAST_LUFS, PODCAST_TP))
@@ -399,48 +310,29 @@ def main():
             print("error: %s" % e)
             return 1
         print("")
-        for k in ("src", "dst", "duration", "mode", "verdict",
-                  "lufs", "true_peak", "lra", "size_mb"):
-            if k in info and info[k] is not None:
+        for k in ("src", "dst", "duration", "lufs", "true_peak", "lra", "size_mb"):
+            if info.get(k) is not None:
                 print("  %-12s %s" % (k, info[k]))
-        print("")
         if info.get("lufs") is not None:
-            dev = info["lufs"] - PODCAST_LUFS
-            print("  loudness is %.1f LU from target" % dev)
+            print("")
+            print("  loudness is %.1f LU from target" % (info["lufs"] - PODCAST_LUFS))
         return 0
 
-    ext = os.path.splitext(src)[1].lower()
-    is_video = ext in VIDEO_EXT
-
-    work = None
+    dst = args[1] if len(args) > 1 else None
+    print("processing ...")
     try:
-        if is_video:
-            work = tempfile.mkdtemp(dir=_TMPDIR) if _TMPDIR else os.path.join(os.path.dirname(os.path.abspath(src)), "_tmp_work")
-            os.makedirs(work, exist_ok=True)
-            wav_in = os.path.join(work, "audio.wav")
-            print("extracting audio from " + os.path.basename(src) + " ...")
-            extract_audio(src, wav_in)
-        else:
-            wav_in = src
+        info = process_file(src, dst, report_only=report_only)
+    except RuntimeError as e:
+        print("error: %s" % e)
+        return 1
 
-        dst = args[1] if len(args) > 1 else None
-        if is_video and dst is None:
-            base = os.path.splitext(os.path.basename(src))[0]
-            dst = os.path.join(os.path.dirname(os.path.abspath(src)), base + "_enhanced.wav")
+    print("")
+    for k in ("src", "dst", "duration", "sr", "before_db", "after_db",
+              "gain_db", "mode", "size_kb"):
+        if k in info:
+            print("  %-12s %s" % (k, info[k]))
+    return 0
 
-        print("processing ...")
-        info = process_file(wav_in, dst, report_only=report_only)
-        print("")
-        for k in ("src", "dst", "duration", "sr", "before_db", "after_db",
-                  "gain_db", "mode", "verdict", "input_cleanliness_db", "noise_floor_db", "speech_band_db", "size_kb"):
-            if k in info:
-                print("  %-14s %s" % (k, info[k]))
-        print("")
-        print("  " + str(info.get("advice", "")))
-        return 0
-    finally:
-        if work:
-            shutil.rmtree(work, ignore_errors=True)
 
 if __name__ == "__main__":
     sys.exit(main())

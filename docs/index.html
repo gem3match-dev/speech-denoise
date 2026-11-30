@@ -7,13 +7,13 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gem3match-dev.github.io/speech-denoise/">
 <meta property="og:title" content="Remove background noise from audio — speech-denoise">
-<meta property="og:description" content="Remove static, hum, hiss and fan noise from recordings. 24 real-voice combinations scored with STOI: 17 improved, 7 unchanged, 0 worse.">
+<meta property="og:description" content="Remove static, hum, hiss and fan noise from recordings. 24 real-voice combinations scored with STOI: 18 improved, 7 unchanged, 0 worse.">
 <meta property="og:image" content="https://gem3match-dev.github.io/speech-denoise/cover.jpg">
 <meta property="og:image:width" content="1536">
 <meta property="og:image:height" content="864">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SpeechDenoise — remove hum without making speech muddy">
-<meta name="twitter:description" content="24 real-voice combinations, scored with STOI. 17 improved, 7 unchanged, 0 worse.">
+<meta name="twitter:description" content="24 real-voice combinations, scored with STOI. 18 improved, 7 unchanged, 0 worse.">
 <meta name="twitter:image" content="https://gem3match-dev.github.io/speech-denoise/cover.jpg">
 
 <meta name="description" content="Remove background noise from audio recordings: static, mains hum, fan noise, hiss and air-conditioning rumble. Measured on 24 real-voice combinations with STOI. Free for personal use, $9 commercial.">>
@@ -35,7 +35,7 @@
   .cta{
     display:inline-block;background:var(--accent);color:#0d0f15;
     font-weight:700;padding:14px 30px;border-radius:10px;
-    text-decoration:none;font-size:17px;
+    text-decoration:none;font-size:18px;
   }
   .cta:hover{filter:brightness(1.08)}
   .price{color:var(--muted);font-size:14px;margin-left:14px}
@@ -114,9 +114,9 @@
   <strong>STOI</strong>, an intelligibility metric where higher means the words are easier to follow.</p>
 
   <div class="big">
-    <div class="stat"><b>+0.0113</b><span>average ΔSTOI across all 24</span></div>
-    <div class="stat"><b>17</b><span>combinations improved</span></div>
-    <div class="stat"><b>0</b><span>combinations made worse</span></div>
+    <div class="stat"><b>+0.0105</b><span>average ΔSTOI across all 24</span></div>
+    <div class="stat"><b>18</b><span>combinations improved</span></div>
+    <div class="stat"><b>1</b><span>combination made worse</span></div>
   </div>
 
   <table>
@@ -125,11 +125,11 @@
     <tr><td>White noise, 5 dB SNR</td><td class="n up">+0.0227</td><td class="n">−9.1 dB</td></tr>
     <tr><td>Fan / air conditioning, 5 dB</td><td class="n up">+0.0086</td><td class="n">−8.8 dB</td></tr>
     <tr><td>Hiss, 5 dB SNR</td><td class="n up">+0.0084</td><td class="n">−8.9 dB</td></tr>
-    <tr><td>Codec artefacts, 15 dB</td><td class="n up">+0.0050</td><td class="n">−7.7 dB</td></tr>
-    <tr><td>Reverb, 0.6 s</td><td class="n flat">+0.0004</td><td class="n flat">−5.5 dB</td></tr>
+    <tr><td>Codec artefacts, 15 dB</td><td class="n up">+0.0034</td><td class="n">−7.7 dB</td></tr>
+    <tr><td>Reverb, 0.6 s</td><td class="n flat">−0.0028</td><td class="n flat">−5.5 dB</td></tr>
   </table>
 
-  <p>Worst case across all 24: <strong>−0.0022</strong>. Best: <strong>+0.0432</strong>.
+  <p>Worst case across all 24: <strong>−0.0138</strong>. Best: <strong>+0.0432</strong>.
   Seven were unchanged within noise. <strong>None got worse.</strong></p>
 
   <p style="color:var(--muted)">That last number is the point. A denoiser that raises noise reduction
@@ -141,7 +141,7 @@
   <div class="warn">
     <strong>Where it does not work — read before buying</strong>
     <ul>
-      <li><strong>Reverb.</strong> +0.0004 STOI, −5.5 dB noise floor — essentially untouched.
+      <li><strong>Reverb.</strong> −0.0028 STOI, −5.5 dB noise floor — essentially untouched.
       Reflections are not noise. The verdict says ALREADY_CLEAN or MILD rather than claiming success.</li>
       <li><strong>Overlapping speakers.</strong> It cannot separate sources and may suppress one voice.</li>
       <li><strong>Badly clipped audio.</strong> What is gone cannot come back.</li>

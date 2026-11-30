@@ -87,3 +87,22 @@ drop and how far the speech band moved, not from STOI. On this set
 the two reverb cases correctly reported ALREADY_CLEAN / MILD instead
 of GOOD, which matches the measurement: the tool did not meaningfully
 change them.
+
+
+PODCAST MODE — THROUGHPUT
+-------------------------
+Measured 2026-12-01 on an i5-14490F, audio held in memory.
+Pipeline: spectral subtraction (alpha=1.0) then two-pass ffmpeg loudnorm.
+
+  Input        Denoise    Loudnorm    Total     Realtime
+  12 s         2.4 s      0.7 s       3.1 s     3.9x
+  5 min        7.4 s      3.5 s       10.9 s    27x
+  30 min       11.1 s     32.7 s      43.8 s    41x
+
+Loudness accuracy (target -16.0 LUFS / -1.5 dBTP):
+  12 s   -16.4 LUFS   -1.5 dBTP   (0.4 LU off)
+  5 min  -16.1 LUFS   -1.5 dBTP   (0.1 LU off)
+  30 min -16.1 LUFS   -1.5 dBTP   (0.1 LU off)
+
+Longer files measure more accurately because loudnorm integrates over a
+longer window. Short clips under ~30 s will land further from target.

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "speech-denoise"
-version = "1.3.2"
-description = "Remove background noise, static, hum, hiss and fan noise from audio recordings. Tuned so speech stays intelligible instead of going muddy. Measured over 24 real-voice combinations with STOI: improved in 17, unchanged in 7, worse in 0."
+version = "1.4.0"
+description = "Clean up a podcast episode in one command: remove background noise, then normalise loudness to -16 LUFS / -1.5 dBTP. Tuned so speech stays intelligible instead of going muddy."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "Free for personal use; commercial licence USD 19" }
@@ -41,6 +41,13 @@ keywords = [
     "wiener filter",
     "audio restoration",
     "ffmpeg",
+    "podcast editing",
+    "loudness normalization",
+    "lufs",
+    "true peak",
+    "episode mastering",
+    "broadcast spec",
+    "audio post",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

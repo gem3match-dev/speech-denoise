@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Remove background noise from audio, or normalise a whole podcast to -16 LUFS — speech-denoise</title>
+<title>speech-denoise — remove background noise, or push a podcast to -16 LUFS (compiled engine)</title>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gem3match-dev.github.io/speech-denoise/">
 <meta property="og:title" content="Remove background noise, or normalise a podcast to -16 LUFS">
@@ -16,7 +16,7 @@
 <meta name="twitter:description" content="24 real-voice combinations, scored with STOI. 18 improved, 7 unchanged, 0 worse.">
 <meta name="twitter:image" content="https://gem3match-dev.github.io/speech-denoise/cover.jpg">
 
-<meta name="description" content="Two modes: remove background noise (hum, hiss, static, fan) from any recording, or clean up a whole podcast episode and normalise it to -16 LUFS / -1.5 dBTP in one command. Measured on 24 real-voice combinations with STOI.">>
+<meta name="description" content="Denoise any recording, or push a whole podcast episode to -16 LUFS / -1.5 dBTP in one command. The engine is compiled: same output, no readable recipe. 24 real-voice combinations scored with STOI.">>>
 <style>
   :root{
     --bg:#0d0f15; --card:#15181f; --ink:#f2f4f8; --muted:#8a92a4;
@@ -156,6 +156,16 @@ speech-denoise recording.wav</code></pre>
   <p>Video input works too — drop in an <code>.mp4</code> and the audio track is extracted automatically
   (needs <code>ffmpeg</code> on PATH).</p>
 
+  <h2>Version 2.0 &mdash; the engine is compiled</h2>
+  <p>The denoising engine ships as machine code. Same output as 1.x &mdash;
+  verified sample-identical, max difference 0.000000, correlation 1.000000
+  &mdash; but the tuning constants and filter chain are no longer in a
+  readable <code>.py</code> file.</p>
+
+  <p>1.x was plain Python. Anyone could open it, read the two numbers that
+  made it work, and republish it. 2.0 still runs on your machine, still works
+  offline, and no longer hands over the recipe.</p>
+
   <h2>Podcast mode</h2>
   <p>One command from a raw recording to a file you can upload.</p>
   <pre><code>speech-denoise --podcast episode.wav</code></pre>
@@ -184,10 +194,18 @@ speech-denoise recording.wav</code></pre>
 
   <h2>What you get</h2>
   <ul>
-    <li><code>speech_denoise.py</code> — the tool, plain readable Python</li>
-    <li><code>README.txt</code> — usage, requirements, limitations</li>
-    <li><code>BENCHMARK.txt</code> — all 24 combinations with the method</li>
+    <li><code>speech_denoise.py</code> &mdash; the tool, both modes</li>
+    <li><code>speech_denoise/core.cp312-win_amd64.pyd</code> &mdash; the compiled engine</li>
+    <li><code>README.md</code> &mdash; usage, measured numbers, limitations</li>
+    <li><code>BENCHMARK.txt</code> &mdash; all 24 combinations plus throughput</li>
   </ul>
+  <p><strong>This zip is built for 64-bit Windows on Python 3.12.</strong>
+  On any other platform, install from PyPI &mdash; your machine compiles the
+  engine during install:</p>
+  <pre><code>pip install speech-denoise</code></pre>
+  <p>Needs a C compiler: MSVC Build Tools on Windows, Xcode Command Line Tools
+  on macOS, gcc on Linux. Python 3.9+. No account, no upload, no watermark.
+  Your audio never leaves your machine.</p>
 
   <footer>
     Source: <a href="https://github.com/gem3match-dev/speech-denoise">github.com/gem3match-dev/speech-denoise</a>

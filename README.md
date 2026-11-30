@@ -1,6 +1,6 @@
 # speech-denoise
 
-Remove mains hum, fan noise and hiss from speech recordings. One command, no server, nothing uploaded — the audio never leaves your machine.
+Remove background noise from audio recordings — static, mains hum, fan noise, hiss, air-conditioning rumble. Tuned so the speech stays intelligible instead of going muddy. One command, no server, nothing uploaded — the audio never leaves your machine.
 
 ```bash
 pip install speech-denoise
@@ -8,6 +8,8 @@ speech-denoise recording.wav
 ```
 
 Video input works too — drop in an `.mp4` and the audio track is extracted automatically (needs `ffmpeg` on PATH).
+
+**If you searched for** "how to remove background noise from audio", "get rid of static in a recording", "remove hiss from a voice memo", "clean up noisy interview audio", or "remove fan noise" — this is the tool for that. It handles steady noise: hums, hiss, fans, air conditioning, codec artefacts. It does not remove reverb, and it cannot separate two people talking over each other.
 
 ---
 
@@ -18,9 +20,9 @@ The code is the same either way. There is no crippled version, no file limit, no
 | | |
 |---|---|
 | **Personal use** | Free. Your own recordings, study, teaching, hobby projects with no revenue. |
-| **Commercial use** | $19 once. Client work, paid podcasts and channels, audio for a product you sell, anything done as part of a job. |
+| **Commercial use** | $9 once. Client work, paid podcasts and channels, audio for a product you sell, anything done as part of a job. |
 
-[Commercial licence — $19](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
+[Commercial licence — $9](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
 
 Students, teachers and non-profits: write to longjiao1986@vip.qq.com and a free commercial licence is normally granted.
 
@@ -127,7 +129,7 @@ Everything runs locally. No account, no API key, no upload.
 
 ## Licence
 
-Free for personal use. A one-time $19 licence is required for commercial use —
+Free for personal use. A one-time $9 licence is required for commercial use —
 client work, paid podcasts and channels, audio for a product you sell, anything
 done as part of a job.
 

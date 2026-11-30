@@ -53,6 +53,12 @@
     padding:18px 22px;border-radius:8px;margin:22px 0;
   }
   .warn strong{color:var(--accent)}
+  .licence{
+    border:1px solid var(--line);background:#12151c;
+    padding:20px 24px;border-radius:10px;margin:34px 0 0;
+  }
+  .licence p{margin:0;color:#c8cede}
+  .licence strong{color:var(--green)}
   ul{padding-left:22px}
   li{margin:8px 0;color:#c8cede}
   li strong{color:var(--ink)}
@@ -69,8 +75,20 @@
   <h1>The hum is gone.<br><em>The voice is untouched.</em></h1>
   <p class="lede">Batch speech denoising for podcast and interview audio. Removes mains hum, fan, air conditioning and hiss. Runs on your machine — the audio never leaves it.</p>
 
-  <a class="cta" href="https://longjiao5.gumroad.com/l/hyotu">Get SpeechDenoise</a>
+  <a class="cta" href="https://longjiao5.gumroad.com/l/hyotu">Get the commercial licence</a>
   <span class="price">$19 one-time · no subscription</span>
+
+  <div class="licence">
+    <p><strong>Personal use is free.</strong> Install it from PyPI at no cost —
+    your own recordings, study, teaching, hobby projects with no revenue.</p>
+    <pre style="margin:12px 0 0"><code>pip install speech-denoise</code></pre>
+    <p style="margin:14px 0 0">You need the $19 licence when the output is part of work you are paid for:
+    client projects, a podcast or channel that earns money, audio for a product you sell,
+    anything done as part of a job. Same code either way — no crippled version,
+    no file limit, no watermark, no account.</p>
+    <p style="margin:14px 0 0;color:var(--muted);font-size:14px">Students, teachers and non-profits: write to
+    longjiao1986@vip.qq.com and a free commercial licence is normally granted.</p>
+  </div>
 
   <h2>Measured, not claimed</h2>
   <p style="color:var(--muted)">Real speech at 5 dB SNR, band by band:</p>
@@ -122,8 +140,11 @@ python speech_denoise.py recording.wav</code></pre>
 
   <footer>
     Source and issue tracker:
-    <a href="https://github.com/gem3match-dev/speech-denoise">github.com/gem3match-dev/speech-denoise</a><br>
-    30-day refund if it does not help your recording.
+    <a href="https://github.com/gem3match-dev/speech-denoise">github.com/gem3match-dev/speech-denoise</a>
+    &nbsp;·&nbsp;
+    <a href="https://pypi.org/project/speech-denoise/">pip install speech-denoise</a><br>
+    Personal use free · commercial licence $19 once · 30-day refund if it does not help your recording.<br>
+    Full terms: <a href="https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE">LICENSE</a>
   </footer>
 
 </div>

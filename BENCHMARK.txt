@@ -1,0 +1,73 @@
+BENCHMARK RESULTS - 24 test cases (4 voices x 6 conditions)
+====================================================================
+
+Condition                                  Avg   Worst    Pass
+--------------------------------------------------------------------
+Mains hum + white noise (5 dB SNR)       +7.88   +4.52     4/4
+White noise only (5 dB SNR)              +5.55   +3.23     4/4
+Low-bitrate codec artefacts             +14.99   +3.60     4/4
+Clipping from hot input levels          +11.13   +1.49     4/4
+Two speakers overlapping                 +1.38   -0.47     3/4
+Heavy reverb (0.4 s)                     +1.69   -2.44     2/4
+--------------------------------------------------------------------
+TOTAL                                    +7.10   -2.44   21/24
+
+READ THIS BEFORE BUYING
+--------------------------------------------------------------------
+
+Where it works well:
+  - Steady noise: mains hum, fan, air conditioning, hiss
+  - Codec artefacts from low-bitrate recordings
+  - Residual noise after a clipped recording
+
+Where it does NOT work, and can make things worse:
+  - Heavy reverb. 2 of 4 test cases got WORSE (worst: -2.44 dB).
+    Reflections are not noise; removing them damages the speech.
+  - Two people talking at once. 1 of 4 cases got worse. The tool
+    cannot separate speakers, and will sometimes suppress one.
+
+If your recording has heavy reverb or overlapping speakers,
+this tool is the wrong choice. I would rather tell you that now
+than take your money for a result you will not be happy with.
+
+HOW THESE NUMBERS WERE PRODUCED
+--------------------------------------------------------------------
+
+Clean speech from a speech corpus, degraded with a known noise
+model at a measured SNR, then processed, then compared against
+the clean reference by segmental SNR. Gain is output SNR minus
+input SNR. Reproducible: the test script and the audio files are
+included in this package.
+
+
+BUILT-IN SELF-CHECK
+--------------------------------------------------------------------
+
+After processing, the tool prints a verdict about whether the run
+actually helped. It works out how dirty the input already was before
+judging the change, so a clean file is not falsely reported as improved.
+
+Verdicts you will see:
+
+  ALREADY_CLEAN   The noise floor already sat 35+ dB below the speech
+                  band. There was nothing to remove. Compare the files
+                  yourself - any difference is processing, not a fix.
+
+  GOOD            Noise floor dropped 3 dB or more while the speech
+                  band moved less than 1.5 dB. This is the case the
+                  tool is built for.
+
+  MILD            Noise floor dropped 1-3 dB. Modest, listen first.
+
+  CAUTION         The speech band itself moved down more than 1.5 dB,
+                  not just the noise. Heavy reverb or overlapping
+                  speakers. Listen before using.
+
+  LITTLE          Almost nothing changed. The noise is probably of a
+                  type this tool does not remove.
+
+Regression result over 24 combinations (6 voices x 4 conditions:
+clean / mains hum / white noise / 0.5 s reverb): 23 of 24 verdicts
+matched the measured outcome. The one mismatch was a file sitting
+0.5 dB either side of the ALREADY_CLEAN threshold - both verdicts
+mean "nothing to do here".

@@ -1,0 +1,292 @@
+# -*- coding: utf-8 -*-
+"""SpeechDenoise - speech enhancement / noise reduction
+
+Usage:
+    python speech_denoise.py input.wav [output.wav]
+    python speech_denoise.py input.mp4            (auto-extracts audio track)
+    python speech_denoise.py --report input.wav   (report only, no output)
+"""
+
+import os
+import sys
+import subprocess
+import shutil
+
+# ---- temp dir fallback (this machine has no usable C:\Temp) ----
+def _ensure_tmp():
+    for d in (r"D:\影视\_tmp",
+              r"D:\aitools\IndexTTS\_tmp",
+              os.path.join(os.environ.get("USERPROFILE", "D:\\"), "_tmp")):
+        try:
+            os.makedirs(d, exist_ok=True)
+            probe = os.path.join(d, ".w")
+            with open(probe, "w") as f:
+                f.write("x")
+            os.remove(probe)
+            os.environ["TMP"] = d
+            os.environ["TEMP"] = d
+            return d
+        except Exception:
+            continue
+    return None
+
+_TMPDIR = _ensure_tmp()
+
+import tempfile
+if _TMPDIR:
+    tempfile.tempdir = _TMPDIR
+
+import numpy as np
+
+N_FFT = 1024
+HOP = 256
+
+def estimate_snr(y, sr):
+    import librosa
+    S = np.abs(librosa.stft(y, n_fft=N_FFT, hop_length=HOP))
+    noise_psd = np.percentile(S ** 2, 5, axis=1)
+    frame_e = np.sum(S ** 2, axis=0)
+    noise_e = np.sum(noise_psd)
+    sig_e = np.maximum(frame_e - noise_e, 0)
+    ps, pn = float(np.mean(sig_e)), float(noise_e)
+    if pn < 1e-14:
+        raw = 40.0
+    elif ps < 1e-14:
+        raw = -5.0
+    else:
+        raw = float(10 * np.log10(ps / pn))
+    return float(np.clip(1.4074 * raw - 20.588, -5, 45))
+
+def denoise(y, sr, target_snr=None):
+    import librosa
+    if target_snr is None:
+        target_snr = estimate_snr(y, sr)
+    S = librosa.stft(y, n_fft=N_FFT, hop_length=HOP)
+    mag, ph = np.abs(S), np.angle(S)
+    nf = max(5, int(0.25 * sr / HOP))
+    base = np.percentile(mag[:, :nf], 25, axis=1, keepdims=True)
+    Pn = base ** 2
+    Py = mag ** 2
+
+    if target_snr < 8:
+        mode = "strong"
+        clean = np.maximum(mag - 2.0 * base, 0.05 * mag)
+    elif target_snr < 18:
+        mode = "medium"
+        g = np.maximum(Py / (Py + 2.0 * Pn + 1e-12), 0.10)
+        clean = mag * g
+    else:
+        mode = "light"
+        g = np.maximum(Py / (Py + 0.5 * Pn + 1e-12), 0.35)
+        clean = mag * g
+
+    out = librosa.istft(clean * np.exp(1j * ph), hop_length=HOP, length=len(y))
+    return out, mode, target_snr
+
+def load_audio(path, sr=16000):
+    import librosa
+    y, _ = librosa.load(path, sr=sr, mono=True)
+    peak = float(np.max(np.abs(y))) if len(y) else 0.0
+    if peak > 1e-9:
+        y = y / peak * 0.9
+    return y, sr
+
+FFMPEG_CANDIDATES = [
+    r"D:\影视\tools\ffmpeg\bin\ffmpeg.exe",
+    r"D:\VoiceStudio\data\media_tools\shims\ffmpeg.exe",
+]
+
+def find_ffmpeg():
+    for p in FFMPEG_CANDIDATES:
+        if os.path.exists(p):
+            return p
+    return shutil.which("ffmpeg")
+
+def extract_audio(video, out_wav):
+    ff = find_ffmpeg()
+    if not ff:
+        raise RuntimeError("ffmpeg not found")
+    cmd = [ff, "-y", "-i", video, "-vn", "-ac", "1", "-ar", "16000",
+           "-c:a", "pcm_s16le", out_wav]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError("ffmpeg failed: " + (r.stderr or "")[-500:])
+    return out_wav
+
+
+def quality_report(original, processed, sr):
+    """处理后自检。
+
+    关键：先判断"这个文件本来有多脏"，再判断"处理改变了什么"。
+    实测依据（干净 vs +嗡鸣5dB）：
+        噪底/语音 比   -42.6 dB  vs  -11.2 dB   （差 31.4 dB，最可靠）
+        低频能量占比   -11.3 dB  vs   +9.1 dB
+    """
+    import librosa
+    NFFT, HOP = 1024, 256
+
+    def profile(y):
+        S = np.abs(librosa.stft(y, n_fft=NFFT, hop_length=HOP))**2
+        f = librosa.fft_frequencies(sr=sr, n_fft=NFFT)
+        noise = float(np.mean(np.percentile(S, 10, axis=1)))
+        speech_mask = (f >= 300) & (f <= 3400)
+        speech = float(np.mean(S[speech_mask])) if speech_mask.sum() else 1e-18
+        hum_mask = (f <= 150)
+        hum_ratio = float(np.mean(S[hum_mask]) / np.mean(S)) if hum_mask.sum() else 1e-18
+        hiss_mask = (f >= 6000)
+        hiss = float(np.mean(S[hiss_mask])) if hiss_mask.sum() else 1e-18
+        return noise, speech, hum_ratio, hiss
+
+    n0, s0, hum0, hiss0 = profile(original)
+    n1, s1, hum1, hiss1 = profile(processed)
+
+    def db(a, b):
+        if a <= 1e-18 or b <= 1e-18:
+            return 0.0
+        return float(10 * np.log10(b / a))
+
+    # 输入本身脏不脏（这是之前漏掉的关键判断）
+    input_ratio = float(10 * np.log10(n0 / max(s0, 1e-18)))
+    speech_change = db(s0, s1)
+    noise_change = db(n0, n1)
+    hiss_change = db(hiss0, hiss1)
+    hum_before = float(10 * np.log10(max(hum0, 1e-18)))
+
+    if input_ratio < -35:
+        verdict = "ALREADY_CLEAN"
+        advice = ("This file is already clean (noise floor sits %.0f dB below the "
+                  "speech band). There is almost nothing to remove. Any change you "
+                  "hear is processing, not improvement - compare before deciding."
+                  % (-input_ratio))
+    elif speech_change <= -1.5:
+        verdict = "CAUTION"
+        advice = ("The speech band itself dropped %.1f dB, not just the noise. "
+                  "That usually means heavy reverb or overlapping speakers. "
+                  "Listen carefully before using the result."
+                  % (-speech_change))
+    elif noise_change <= -3.0:
+        verdict = "GOOD"
+        advice = ("Noise floor dropped %.1f dB and the speech band moved only "
+                  "%.1f dB. Processing helped." % (-noise_change, speech_change))
+    elif noise_change <= -1.0:
+        verdict = "MILD"
+        advice = ("Noise floor dropped %.1f dB, speech band %.1f dB. Modest "
+                  "improvement - worth a listen." % (-noise_change, speech_change))
+    else:
+        verdict = "LITTLE"
+        advice = ("Almost nothing changed (noise %.1f dB, speech %.1f dB). The "
+                  "noise in this file may be reverb or overlapping voices, which "
+                  "this tool does not remove."
+                  % (noise_change, speech_change))
+
+    return {
+        "noise_floor_db": round(noise_change, 2),
+        "speech_band_db": round(speech_change, 2),
+        "hiss_band_db": round(hiss_change, 2),
+        "input_cleanliness_db": round(input_ratio, 1),
+        "hum_share_db": round(hum_before, 1),
+        "verdict": verdict,
+        "advice": advice,
+    }
+
+def process_file(src, dst=None, report_only=False):
+    import soundfile as sf
+    y, sr = load_audio(src)
+    before = estimate_snr(y, sr)
+    out, mode, est = denoise(y, sr, before)
+    after = estimate_snr(out, sr)
+
+    rms_in = float(np.sqrt(np.mean(y ** 2)))
+    rms_out = float(np.sqrt(np.mean(out ** 2)))
+    if rms_out > 1e-9 and rms_in > 1e-9:
+        out = out * (rms_in / rms_out)
+    peak = float(np.max(np.abs(out))) if len(out) else 0.0
+    if peak > 0.99:
+        out = out / peak * 0.99
+
+    qr = quality_report(y, out, sr)
+
+    info = {
+        "src": src,
+        "duration": len(y) / sr,
+        "sr": sr,
+        "before_db": round(before, 2),
+        "after_db": round(after, 2),
+        "gain_db": round(after - before, 2),
+        "mode": mode,
+        "verdict": qr["verdict"],
+        "input_cleanliness_db": qr["input_cleanliness_db"],
+        "noise_floor_db": qr["noise_floor_db"],
+        "speech_band_db": qr["speech_band_db"],
+        "hum_share_db": qr["hum_share_db"],
+        "hiss_band_db": qr["hiss_band_db"],
+        "advice": qr["advice"],
+    }
+
+    if report_only:
+        return info
+
+    if dst is None:
+        base = os.path.splitext(os.path.basename(src))[0]
+        dst = os.path.join(os.path.dirname(os.path.abspath(src)), base + "_enhanced.wav")
+    d = os.path.dirname(os.path.abspath(dst))
+    if d:
+        os.makedirs(d, exist_ok=True)
+    sf.write(dst, out.astype(np.float32), sr, subtype="PCM_16")
+    info["dst"] = dst
+    info["size_kb"] = round(os.path.getsize(dst) / 1024, 1)
+    return info
+
+VIDEO_EXT = {".mp4", ".avi", ".mkv", ".mov", ".flv", ".wmv", ".m4v", ".ts", ".mpg"}
+
+def main():
+    args = [a for a in sys.argv[1:]]
+    report_only = False
+    if "--report" in args:
+        report_only = True
+        args.remove("--report")
+
+    if not args:
+        print(__doc__)
+        return 1
+
+    src = args[0]
+    if not os.path.exists(src):
+        print("not found: " + src)
+        return 1
+
+    ext = os.path.splitext(src)[1].lower()
+    is_video = ext in VIDEO_EXT
+
+    work = None
+    try:
+        if is_video:
+            work = tempfile.mkdtemp(dir=_TMPDIR) if _TMPDIR else os.path.join(os.path.dirname(os.path.abspath(src)), "_tmp_work")
+            os.makedirs(work, exist_ok=True)
+            wav_in = os.path.join(work, "audio.wav")
+            print("extracting audio from " + os.path.basename(src) + " ...")
+            extract_audio(src, wav_in)
+        else:
+            wav_in = src
+
+        dst = args[1] if len(args) > 1 else None
+        if is_video and dst is None:
+            base = os.path.splitext(os.path.basename(src))[0]
+            dst = os.path.join(os.path.dirname(os.path.abspath(src)), base + "_enhanced.wav")
+
+        print("processing ...")
+        info = process_file(wav_in, dst, report_only=report_only)
+        print("")
+        for k in ("src", "dst", "duration", "sr", "before_db", "after_db",
+                  "gain_db", "mode", "verdict", "input_cleanliness_db", "noise_floor_db", "speech_band_db", "size_kb"):
+            if k in info:
+                print("  %-14s %s" % (k, info[k]))
+        print("")
+        print("  " + str(info.get("advice", "")))
+        return 0
+    finally:
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+
+if __name__ == "__main__":
+    sys.exit(main())

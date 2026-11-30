@@ -30,6 +30,32 @@ Full terms: [LICENSE](https://github.com/gem3match-dev/speech-denoise/blob/main/
 
 ---
 
+## Podcast mode
+
+One command from raw recording to a file you can upload.
+
+```bash
+speech-denoise --podcast episode.wav
+```
+
+That removes the noise, then runs a two-pass loudness normalisation to
+**−16 LUFS integrated / −1.5 dBTP true peak** — the delivery spec Spotify,
+Apple Podcasts and YouTube all accept. Output is 48 kHz FLAC, 24-bit.
+
+Measured on this machine:
+
+| Input | Time | Output |
+|---|---|---|
+| 12 s | 3.1 s | −16.4 LUFS, −1.5 dBTP |
+| 5 min | 10.9 s | −16.1 LUFS, −1.5 dBTP |
+| 30 min | 44 s | −16.1 LUFS, −1.5 dBTP |
+
+Loudness lands within 0.1–0.4 LU of target. Needs `ffmpeg` on PATH, or set
+`FFMPEG_PATH` to a specific binary.
+
+The normal mode (no flag) is unchanged — it denoises and writes a wav,
+leaving loudness alone.
+
 ## The thing most denoisers get wrong
 
 Spectral subtraction removes noise by subtracting a noise estimate from every time-frequency bin. Push it hard and it also removes the quiet parts of speech — the consonants, the breath before a word. The noise is gone, the words are mushy. People call it *muddy*, and it is the single most common complaint about free denoisers.

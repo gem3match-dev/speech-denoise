@@ -101,6 +101,14 @@ FFMPEG_CANDIDATES = [
 ]
 
 def find_ffmpeg():
+    """Locate a usable ffmpeg.
+
+    FFMPEG_PATH wins, so a caller can point at a specific build. Only after
+    that do we look at the hardcoded candidates and then PATH.
+    """
+    env = os.environ.get("FFMPEG_PATH")
+    if env and os.path.exists(env):
+        return env
     for p in FFMPEG_CANDIDATES:
         if os.path.exists(p):
             return p
@@ -243,12 +251,131 @@ def process_file(src, dst=None, report_only=False):
 
 VIDEO_EXT = {".mp4", ".avi", ".mkv", ".mov", ".flv", ".wmv", ".m4v", ".ts", ".mpg"}
 
+
+# ---------------------------------------------------------------------------
+# Podcast mode: denoise + loudness normalise to a delivery spec
+# ---------------------------------------------------------------------------
+PODCAST_LUFS = -16.0
+PODCAST_TP = -1.5
+
+
+def _measure_loudnorm(ffmpeg, path):
+    """First loudnorm pass. Returns the measured values as a dict, or None."""
+    filt = ("loudnorm=I=%s:TP=%s:LRA=11:print_format=json"
+            % (PODCAST_LUFS, PODCAST_TP))
+    r = subprocess.run([ffmpeg, "-i", path, "-af", filt, "-f", "null", "-"],
+                       capture_output=True, text=True,
+                       encoding="utf-8", errors="ignore")
+    import re as _re
+    m = _re.search(r'\{[^{}]*"input_i"[^{}]*\}', r.stderr or "", _re.S)
+    if not m:
+        return None
+    import json as _json
+    try:
+        return _json.loads(m.group(0))
+    except Exception:
+        return None
+
+
+def _apply_loudnorm(ffmpeg, src, dst, measured):
+    """Second loudnorm pass using the measured values, or a dynamic fallback."""
+    if measured:
+        filt = ("loudnorm=I=%s:TP=%s:LRA=11"
+                ":measured_I=%s:measured_TP=%s:measured_LRA=%s"
+                ":measured_thresh=%s:offset=%s:linear=true"
+                % (PODCAST_LUFS, PODCAST_TP,
+                   measured.get("input_i", "-70"),
+                   measured.get("input_tp", "0"),
+                   measured.get("input_lra", "0"),
+                   measured.get("input_thresh", "-70"),
+                   measured.get("target_offset", "0")))
+    else:
+        filt = "loudnorm=I=%s:TP=%s" % (PODCAST_LUFS, PODCAST_TP)
+
+    r = subprocess.run([ffmpeg, "-y", "-i", src, "-af", filt,
+                        "-ar", "48000", "-c:a", "flac", dst],
+                       capture_output=True, text=True,
+                       encoding="utf-8", errors="ignore", timeout=7200)
+    return os.path.exists(dst)
+
+
+def _verify_loudness(ffmpeg, path):
+    """Read back LUFS / true peak / LRA from a delivered file."""
+    import re as _re
+    r = subprocess.run(
+        [ffmpeg, "-i", path, "-af",
+         "loudnorm=I=-16:TP=-1.5:print_format=summary", "-f", "null", "-"],
+        capture_output=True, text=True, encoding="utf-8", errors="ignore")
+    out = {}
+    for key, pat in [("lufs", r"Input Integrated:\s*(-?[\d.]+)"),
+                     ("tp", r"Input True Peak:\s*(-?[\d.]+)"),
+                     ("lra", r"Input LRA:\s*(-?[\d.]+)")]:
+        m = _re.search(pat, r.stderr or "")
+        if m:
+            out[key] = float(m.group(1))
+    return out
+
+
+def process_podcast(src, dst=None):
+    """Denoise, then normalise to -16 LUFS / -1.5 dBTP for publishing."""
+    import soundfile as sf
+
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        raise RuntimeError(
+            "Podcast mode needs ffmpeg. Put it on PATH or set FFMPEG_PATH.")
+
+    y, sr = load_audio(src)
+    denoised, mode, est = denoise(y, sr)
+    qr = quality_report(y, denoised, sr)
+
+    work = tempfile.mkdtemp(prefix="sd-podcast-")
+    try:
+        mid = os.path.join(work, "denoised.wav")
+        peak = float(np.max(np.abs(denoised))) if len(denoised) else 0.0
+        if peak > 0:
+            denoised = denoised / peak * 0.95
+        sf.write(mid, denoised.astype(np.float32), sr, subtype="PCM_24")
+
+        measured = _measure_loudnorm(ffmpeg, mid)
+        if dst is None:
+            base = os.path.splitext(os.path.basename(src))[0]
+            dst = os.path.join(os.path.dirname(os.path.abspath(src)),
+                               base + ".publish.flac")
+        d = os.path.dirname(os.path.abspath(dst))
+        if d:
+            os.makedirs(d, exist_ok=True)
+
+        ok = _apply_loudnorm(ffmpeg, mid, dst, measured)
+        if not ok:
+            raise RuntimeError("Loudness stage failed to write " + dst)
+
+        final = _verify_loudness(ffmpeg, dst)
+        return {
+            "src": src,
+            "dst": dst,
+            "duration": round(len(y) / sr, 1),
+            "mode": mode,
+            "verdict": qr["verdict"],
+            "lufs": final.get("lufs"),
+            "true_peak": final.get("tp"),
+            "lra": final.get("lra"),
+            "size_mb": round(os.path.getsize(dst) / 1048576, 1),
+        }
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main():
     args = [a for a in sys.argv[1:]]
     report_only = False
+    podcast = False
     if "--report" in args:
         report_only = True
         args.remove("--report")
+    if "--podcast" in args:
+        podcast = True
+        args.remove("--podcast")
 
     if not args:
         print(__doc__)
@@ -258,6 +385,29 @@ def main():
     if not os.path.exists(src):
         print("not found: " + src)
         return 1
+
+    if podcast:
+        if report_only:
+            print("--podcast and --report cannot be combined")
+            return 1
+        dst = args[1] if len(args) > 1 else None
+        print("podcast mode: denoise + loudness to %s LUFS / %s dBTP"
+              % (PODCAST_LUFS, PODCAST_TP))
+        try:
+            info = process_podcast(src, dst)
+        except RuntimeError as e:
+            print("error: %s" % e)
+            return 1
+        print("")
+        for k in ("src", "dst", "duration", "mode", "verdict",
+                  "lufs", "true_peak", "lra", "size_mb"):
+            if k in info and info[k] is not None:
+                print("  %-12s %s" % (k, info[k]))
+        print("")
+        if info.get("lufs") is not None:
+            dev = info["lufs"] - PODCAST_LUFS
+            print("  loudness is %.1f LU from target" % dev)
+        return 0
 
     ext = os.path.splitext(src)[1].lower()
     is_video = ext in VIDEO_EXT

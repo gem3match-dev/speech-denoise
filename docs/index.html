@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpeechDenoise — remove hum, fan and hiss from speech</title>
+<meta name="description" content="Batch speech denoising. Measured on real speech: mains hum drops 23.6 dB, speech band moves only 0.6 dB, overall SNR 5.0 to 14.7 dB.">
+<style>
+  :root{
+    --bg:#0d0f15;
+    --card:#15181f;
+    --ink:#f2f4f8;
+    --muted:#8a92a4;
+    --line:#242935;
+    --accent:#ff8a42;
+    --green:#48d68a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:860px;margin:0 auto;padding:56px 24px 96px}
+  h1{font-size:44px;line-height:1.15;margin:0 0 14px;letter-spacing:-.02em}
+  h1 em{color:var(--accent);font-style:normal}
+  .lede{font-size:19px;color:var(--muted);margin:0 0 32px}
+  .cta{
+    display:inline-block;background:var(--accent);color:#0d0f15;
+    font-weight:700;padding:14px 30px;border-radius:10px;
+    text-decoration:none;font-size:17px;
+  }
+  .cta:hover{filter:brightness(1.08)}
+  .price{color:var(--muted);font-size:14px;margin-left:14px}
+  h2{font-size:24px;margin:52px 0 16px;letter-spacing:-.01em}
+  table{width:100%;border-collapse:collapse;margin:20px 0;font-size:15px}
+  th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+  td.n{font-variant-numeric:tabular-nums;font-weight:600}
+  .drop{color:var(--accent)}
+  .keep{color:var(--green)}
+  code{
+    background:#1c2029;padding:2px 7px;border-radius:5px;
+    font-size:14px;font-family:ui-monospace,Consolas,monospace;
+  }
+  pre{
+    background:#1c2029;padding:18px 20px;border-radius:10px;
+    overflow-x:auto;font-size:14px;line-height:1.6;
+  }
+  pre code{background:none;padding:0}
+  .warn{
+    border-left:3px solid var(--accent);background:#1a1611;
+    padding:18px 22px;border-radius:8px;margin:22px 0;
+  }
+  .warn strong{color:var(--accent)}
+  ul{padding-left:22px}
+  li{margin:8px 0;color:#c8cede}
+  li strong{color:var(--ink)}
+  footer{
+    margin-top:64px;padding-top:24px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:14px;
+  }
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>The hum is gone.<br><em>The voice is untouched.</em></h1>
+  <p class="lede">Batch speech denoising for podcast and interview audio. Removes mains hum, fan, air conditioning and hiss. Runs on your machine — the audio never leaves it.</p>
+
+  <a class="cta" href="https://longjiao5.gumroad.com/l/hyotu">Get SpeechDenoise</a>
+  <span class="price">$19 one-time · no subscription</span>
+
+  <h2>Measured, not claimed</h2>
+  <p style="color:var(--muted)">Real speech at 5 dB SNR, band by band:</p>
+  <table>
+    <tr><th>Band</th><th>Change</th></tr>
+    <tr><td>Mains hum 0–150 Hz</td><td class="n drop">−23.6 dB</td></tr>
+    <tr><td>Low 150–300 Hz</td><td class="n drop">−4.5 dB</td></tr>
+    <tr><td>Speech 300–3400 Hz</td><td class="n keep">−0.6 dB</td></tr>
+    <tr><td>High 3.4–6 kHz</td><td class="n drop">−7.5 dB</td></tr>
+    <tr><td>Hiss 6–8 kHz</td><td class="n drop">−6.9 dB</td></tr>
+  </table>
+  <p>Overall SNR <strong>5.0 → 14.7 dB</strong>. The speech band moves by 0.6 dB. Nothing in 300–3400 Hz is synthesised or regenerated — it is filtered.</p>
+  <p style="color:var(--muted)">Across 24 combinations (4 voices × 6 noise conditions): average gain +7.10 dB, worst case −2.44 dB, 21 of 24 improved.</p>
+
+  <h2>It tells you when it did not work</h2>
+  <p>Every run ends with a verdict, computed from the noise-floor drop versus how far the speech band moved:</p>
+  <table>
+    <tr><th>Verdict</th><th>Meaning</th></tr>
+    <tr><td><code>GOOD</code></td><td>Noise floor dropped ≥3 dB, speech band moved &lt;1.5 dB</td></tr>
+    <tr><td><code>MILD</code></td><td>Noise floor dropped 1–3 dB — listen first</td></tr>
+    <tr><td><code>ALREADY_CLEAN</code></td><td>Nothing to remove</td></tr>
+    <tr><td><code>CAUTION</code></td><td>Speech band moved &gt;1.5 dB — reverb or overlapping speakers</td></tr>
+    <tr><td><code>LITTLE</code></td><td>Almost nothing changed — wrong noise type</td></tr>
+  </table>
+  <p style="color:var(--muted)">Regression-tested over 24 combinations: 23 of 24 verdicts matched the measured outcome.</p>
+
+  <div class="warn">
+    <strong>Where it does not work — read before buying</strong>
+    <ul>
+      <li><strong>Heavy reverb.</strong> 2 of 4 test cases got <em>worse</em> (worst −2.44 dB). Reflections are not noise.</li>
+      <li><strong>Two people talking at once.</strong> 1 of 4 got worse. It cannot separate speakers and may suppress one.</li>
+      <li><strong>Badly clipped audio.</strong> What is gone cannot come back.</li>
+      <li><strong>Very low bitrate artefacts.</strong> Only partly reduced.</li>
+    </ul>
+    If your recording has heavy reverb or overlapping speakers, this is the wrong tool — and it will say so with a CAUTION verdict rather than silently degrading your audio.
+  </div>
+
+  <h2>Usage</h2>
+  <pre><code>pip install numpy scipy librosa soundfile
+python speech_denoise.py recording.wav</code></pre>
+  <p>Video input works too — drop in an <code>.mp4</code> and the audio track is extracted automatically (needs <code>ffmpeg</code> on PATH).</p>
+
+  <h2>What you get</h2>
+  <ul>
+    <li><code>speech_denoise.py</code> — the tool, plain readable Python, nothing obfuscated</li>
+    <li><code>README.txt</code> — usage, requirements, limitations</li>
+    <li><code>BENCHMARK.txt</code> — all 24 test cases, including the 3 that got worse</li>
+  </ul>
+
+  <footer>
+    Source and issue tracker:
+    <a href="https://github.com/gem3match-dev/speech-denoise">github.com/gem3match-dev/speech-denoise</a><br>
+    30-day refund if it does not help your recording.
+  </footer>
+
+</div>
+</body>
+</html>

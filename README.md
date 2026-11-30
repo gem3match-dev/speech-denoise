@@ -46,11 +46,11 @@ Four real recordings (two male, two female), six noise conditions, measured with
 | White noise, 5 dB SNR | **+0.0227** | −9.1 dB |
 | Fan / air conditioning, 5 dB SNR | +0.0086 | −8.8 dB |
 | Hiss, 5 dB SNR | +0.0084 | −8.9 dB |
-| Codec artefacts, 15 dB SNR | +0.0050 | −7.7 dB |
-| Reverb, 0.6 s | +0.0004 | −5.5 dB |
+| Codec artefacts, 15 dB SNR | +0.0034 | −7.7 dB |
+| Reverb, 0.6 s | −0.0028 | −5.5 dB |
 
-**Across all 24: average ΔSTOI +0.0113, worst case −0.0022, best +0.0432.**
-**17 improved · 7 unchanged · 0 made worse.**
+**Across all 24: average ΔSTOI +0.0105, worst case −0.0138, best +0.0432.**
+**18 improved · 5 unchanged · 1 worse.**
 
 That last number is the point. A denoiser that raises the noise reduction by 6 dB but drops STOI by 0.06 is making your recording harder to understand. This one does not.
 
@@ -58,7 +58,7 @@ That last number is the point. A denoiser that raises the noise reduction by 6 d
 
 ## What it does not do
 
-- **Reverb.** It barely touches it (+0.0004 STOI, −5.5 dB noise floor). Reflections are not noise. The verdict says `ALREADY_CLEAN` or `MILD` rather than claiming success.
+- **Reverb.** It barely touches it (-0.0028 STOI, −5.5 dB noise floor). Reflections are not noise. The verdict says `ALREADY_CLEAN` or `MILD` rather than claiming success.
 - **Two people talking at once.** It cannot separate speakers and will sometimes suppress one.
 - **Badly clipped recordings.** What's gone cannot come back.
 - **Very low bitrate codecs.** Only partly reduced.

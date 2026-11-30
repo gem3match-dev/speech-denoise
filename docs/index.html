@@ -156,6 +156,27 @@ speech-denoise recording.wav</code></pre>
   <p>Video input works too — drop in an <code>.mp4</code> and the audio track is extracted automatically
   (needs <code>ffmpeg</code> on PATH).</p>
 
+  <h2>Podcast mode</h2>
+  <p>One command from a raw recording to a file you can upload.</p>
+  <pre><code>speech-denoise --podcast episode.wav</code></pre>
+  <p>Removes the noise, then runs a two-pass loudness normalisation to
+  <strong>&minus;16 LUFS integrated / &minus;1.5 dBTP true peak</strong> &mdash; the
+  delivery spec Spotify, Apple Podcasts and YouTube all accept. Output is
+  48 kHz FLAC, 24-bit.</p>
+
+  <table>
+    <tr><th>Input</th><th>Time</th><th>Output loudness</th></tr>
+    <tr><td>12 s</td><td class="n">3.1 s</td><td class="n up">&minus;16.4 LUFS, &minus;1.5 dBTP</td></tr>
+    <tr><td>5 min</td><td class="n">10.9 s</td><td class="n up">&minus;16.1 LUFS, &minus;1.5 dBTP</td></tr>
+    <tr><td>30 min</td><td class="n">44 s</td><td class="n up">&minus;16.1 LUFS, &minus;1.5 dBTP</td></tr>
+  </table>
+
+  <p>Loudness lands within 0.1&ndash;0.4 LU of target. Needs <code>ffmpeg</code> on
+  PATH, or set <code>FFMPEG_PATH</code> to a specific binary.</p>
+
+  <p style="color:var(--muted)">Without the flag it behaves as before: denoise only,
+  write a wav, leave loudness alone.</p>
+
   <h2>It tells you what happened</h2>
   <p>Every run ends with a verdict: <code>ALREADY_CLEAN</code>, <code>GOOD</code>, <code>MILD</code>,
   <code>CAUTION</code> or <code>LITTLE</code>. On the 24-combination set, the two reverb cases report

@@ -125,4 +125,11 @@ Everything runs locally. No account, no API key, no upload.
 
 ## Licence
 
-MIT. Use it on any number of your own or client projects.
+Free for personal use. A one-time $19 licence is required for commercial use —
+client work, paid podcasts and channels, audio for a product you sell, anything
+done as part of a job.
+
+You may read, modify and use the code in your own projects. You may not resell
+or redistribute the source as a product, or publish it under your own name.
+
+Full terms: [LICENSE](https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE)

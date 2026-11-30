@@ -1,0 +1,68 @@
+SpeechDenoise — Licence
+========================
+
+Two uses, two terms. Read this before you use it for anything that earns money.
+
+1. PERSONAL USE — FREE
+-----------------------
+
+You may use SpeechDenoise at no cost for anything that does not earn money:
+
+  - your own recordings, family videos, personal archives
+  - study, teaching, research
+  - hobby podcasts or channels with no revenue
+  - evaluating whether it works on your audio
+
+No registration, no key, no limits on file count. The code on PyPI and GitHub
+is the same code as the paid version.
+
+2. COMMERCIAL USE — ONE-TIME LICENCE, USD 19
+--------------------------------------------
+
+You need a licence if the output is part of work you are paid for, or content
+that earns money:
+
+  - client projects, freelance delivery, agency work
+  - a podcast, channel or course with any revenue (ads, sponsors, subscriptions)
+  - audio made for a product you sell
+  - anything done as part of a paid job
+
+The licence is per person, one-time, no expiry, no subscription. It covers
+every machine you personally use, and unlimited files.
+
+Buy: https://longjiao5.gumroad.com/l/hyotu
+
+3. WHAT YOU MAY NOT DO EITHER WAY
+---------------------------------
+
+  - Resell or redistribute the source, or a modified version of it, as a
+    product or as part of one.
+  - Publish it under your own name.
+  - Remove this licence file.
+
+You may read, modify and use the code in your own projects. You may ship it
+inside a project you were paid to build, provided you hold a commercial
+licence.
+
+4. STUDENTS, TEACHERS, NON-PROFITS
+----------------------------------
+
+Write to longjiao1986@vip.qq.com and say what you are doing with it. A free
+commercial licence is normally granted.
+
+5. NO WARRANTY
+--------------
+
+The software is provided as is. The measured results in BENCHMARK.txt are what
+they are on the test material described there; your audio may behave
+differently. In particular this tool makes recordings with heavy reverb or
+overlapping speakers WORSE, and it says so when it happens. Do not use it as
+the only copy of a recording you cannot re-record.
+
+6. REFUNDS
+----------
+
+30 days, no questions, if it does not help your recordings. Reply to your
+Gumroad receipt.
+
+Questions: longjiao1986@vip.qq.com

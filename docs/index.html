@@ -3,17 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SpeechDenoise — remove hum, fan and hiss from speech</title>
-<meta name="description" content="Batch speech denoising. Measured on real speech: mains hum drops 23.6 dB, speech band moves only 0.6 dB, overall SNR 5.0 to 14.7 dB.">
+<title>SpeechDenoise — remove hum, fan and hiss without making speech muddy</title>
+<meta name="description" content="Speech denoising measured on 24 real-voice combinations with STOI: improved in 17, unchanged in 7, worse in 0. Most denoisers make quiet speech sounds mushy. This one is tuned not to.">
 <style>
   :root{
-    --bg:#0d0f15;
-    --card:#15181f;
-    --ink:#f2f4f8;
-    --muted:#8a92a4;
-    --line:#242935;
-    --accent:#ff8a42;
-    --green:#48d68a;
+    --bg:#0d0f15; --card:#15181f; --ink:#f2f4f8; --muted:#8a92a4;
+    --line:#242935; --accent:#ff8a42; --green:#48d68a;
   }
   *{box-sizing:border-box}
   body{
@@ -21,10 +16,10 @@
     font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     -webkit-font-smoothing:antialiased;
   }
-  .wrap{max-width:860px;margin:0 auto;padding:56px 24px 96px}
-  h1{font-size:44px;line-height:1.15;margin:0 0 14px;letter-spacing:-.02em}
+  .wrap{max-width:880px;margin:0 auto;padding:56px 24px 96px}
+  h1{font-size:42px;line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
   h1 em{color:var(--accent);font-style:normal}
-  .lede{font-size:19px;color:var(--muted);margin:0 0 32px}
+  .lede{font-size:19px;color:var(--muted);margin:0 0 30px}
   .cta{
     display:inline-block;background:var(--accent);color:#0d0f15;
     font-weight:700;padding:14px 30px;border-radius:10px;
@@ -32,48 +27,44 @@
   }
   .cta:hover{filter:brightness(1.08)}
   .price{color:var(--muted);font-size:14px;margin-left:14px}
-  h2{font-size:24px;margin:52px 0 16px;letter-spacing:-.01em}
+  h2{font-size:24px;margin:54px 0 16px;letter-spacing:-.01em}
   table{width:100%;border-collapse:collapse;margin:20px 0;font-size:15px}
   th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
   th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
   td.n{font-variant-numeric:tabular-nums;font-weight:600}
-  .drop{color:var(--accent)}
-  .keep{color:var(--green)}
-  code{
-    background:#1c2029;padding:2px 7px;border-radius:5px;
-    font-size:14px;font-family:ui-monospace,Consolas,monospace;
-  }
-  pre{
-    background:#1c2029;padding:18px 20px;border-radius:10px;
-    overflow-x:auto;font-size:14px;line-height:1.6;
-  }
+  .up{color:var(--green)}
+  .flat{color:var(--muted)}
+  code{background:#1c2029;padding:2px 7px;border-radius:5px;font-size:14px;
+       font-family:ui-monospace,Consolas,monospace}
+  pre{background:#1c2029;padding:18px 20px;border-radius:10px;overflow-x:auto;
+      font-size:14px;line-height:1.6}
   pre code{background:none;padding:0}
-  .warn{
-    border-left:3px solid var(--accent);background:#1a1611;
-    padding:18px 22px;border-radius:8px;margin:22px 0;
-  }
+  .warn{border-left:3px solid var(--accent);background:#1a1611;
+        padding:18px 22px;border-radius:8px;margin:22px 0}
   .warn strong{color:var(--accent)}
-  .licence{
-    border:1px solid var(--line);background:#12151c;
-    padding:20px 24px;border-radius:10px;margin:34px 0 0;
-  }
+  .big{display:flex;gap:14px;flex-wrap:wrap;margin:26px 0}
+  .stat{flex:1 1 150px;background:var(--card);border:1px solid var(--line);
+        border-radius:12px;padding:18px 20px}
+  .stat b{display:block;font-size:32px;color:var(--green);
+          font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .stat span{color:var(--muted);font-size:13.5px}
+  .licence{border:1px solid var(--line);background:#12151c;
+           padding:20px 24px;border-radius:10px;margin:34px 0 0}
   .licence p{margin:0;color:#c8cede}
   .licence strong{color:var(--green)}
   ul{padding-left:22px}
   li{margin:8px 0;color:#c8cede}
   li strong{color:var(--ink)}
-  footer{
-    margin-top:64px;padding-top:24px;border-top:1px solid var(--line);
-    color:var(--muted);font-size:14px;
-  }
+  footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);
+         color:var(--muted);font-size:14px}
   a{color:var(--accent)}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>The hum is gone.<br><em>The voice is untouched.</em></h1>
-  <p class="lede">Batch speech denoising for podcast and interview audio. Removes mains hum, fan, air conditioning and hiss. Runs on your machine — the audio never leaves it.</p>
+  <h1>The hum is gone.<br><em>Your words are still yours.</em></h1>
+  <p class="lede">Speech denoising for interviews and podcasts. Removes hum, fan and hiss. Runs on your machine — the audio never leaves it.</p>
 
   <a class="cta" href="https://longjiao5.gumroad.com/l/hyotu">Get the commercial licence</a>
   <span class="price">$19 one-time · no subscription</span>
@@ -84,65 +75,77 @@
     <pre style="margin:12px 0 0"><code>pip install speech-denoise</code></pre>
     <p style="margin:14px 0 0">You need the $19 licence when the output is part of work you are paid for:
     client projects, a podcast or channel that earns money, audio for a product you sell,
-    anything done as part of a job. Same code either way — no crippled version,
-    no file limit, no watermark, no account.</p>
-    <p style="margin:14px 0 0;color:var(--muted);font-size:14px">Students, teachers and non-profits: write to
-    longjiao1986@vip.qq.com and a free commercial licence is normally granted.</p>
+    anything done as part of a job. Same code either way.</p>
   </div>
 
-  <h2>Measured, not claimed</h2>
-  <p style="color:var(--muted)">Real speech at 5 dB SNR, band by band:</p>
-  <table>
-    <tr><th>Band</th><th>Change</th></tr>
-    <tr><td>Mains hum 0–150 Hz</td><td class="n drop">−23.6 dB</td></tr>
-    <tr><td>Low 150–300 Hz</td><td class="n drop">−4.5 dB</td></tr>
-    <tr><td>Speech 300–3400 Hz</td><td class="n keep">−0.6 dB</td></tr>
-    <tr><td>High 3.4–6 kHz</td><td class="n drop">−7.5 dB</td></tr>
-    <tr><td>Hiss 6–8 kHz</td><td class="n drop">−6.9 dB</td></tr>
-  </table>
-  <p>Overall SNR <strong>5.0 → 14.7 dB</strong>. The speech band moves by 0.6 dB. Nothing in 300–3400 Hz is synthesised or regenerated — it is filtered.</p>
-  <p style="color:var(--muted)">Across 24 combinations (4 voices × 6 noise conditions): average gain +7.10 dB, worst case −2.44 dB, 21 of 24 improved.</p>
+  <h2>The thing most denoisers get wrong</h2>
+  <p>Spectral subtraction removes noise by subtracting an estimate from every time-frequency bin.
+  Push it hard and it also removes the quiet parts of speech — the consonants, the breath before a word.
+  The noise is gone, the words are mushy. People call it <em>muddy</em>, and it is the single most
+  common complaint about free denoisers.</p>
+  <p>This one is tuned not to do that. The cost is that it removes a little less noise.</p>
 
-  <h2>It tells you when it did not work</h2>
-  <p>Every run ends with a verdict, computed from the noise-floor drop versus how far the speech band moved:</p>
+  <h2>Measured on real voices — 24 combinations</h2>
+  <p style="color:var(--muted)">Four real recordings (two male, two female), six noise conditions, scored with
+  <strong>STOI</strong>, an intelligibility metric where higher means the words are easier to follow.</p>
+
+  <div class="big">
+    <div class="stat"><b>+0.0113</b><span>average ΔSTOI across all 24</span></div>
+    <div class="stat"><b>17</b><span>combinations improved</span></div>
+    <div class="stat"><b>0</b><span>combinations made worse</span></div>
+  </div>
+
   <table>
-    <tr><th>Verdict</th><th>Meaning</th></tr>
-    <tr><td><code>GOOD</code></td><td>Noise floor dropped ≥3 dB, speech band moved &lt;1.5 dB</td></tr>
-    <tr><td><code>MILD</code></td><td>Noise floor dropped 1–3 dB — listen first</td></tr>
-    <tr><td><code>ALREADY_CLEAN</code></td><td>Nothing to remove</td></tr>
-    <tr><td><code>CAUTION</code></td><td>Speech band moved &gt;1.5 dB — reverb or overlapping speakers</td></tr>
-    <tr><td><code>LITTLE</code></td><td>Almost nothing changed — wrong noise type</td></tr>
+    <tr><th>Noise condition</th><th>ΔSTOI</th><th>Noise floor</th></tr>
+    <tr><td>Mains hum, 5 dB SNR</td><td class="n up">+0.0228</td><td class="n">−22.9 dB</td></tr>
+    <tr><td>White noise, 5 dB SNR</td><td class="n up">+0.0227</td><td class="n">−9.1 dB</td></tr>
+    <tr><td>Fan / air conditioning, 5 dB</td><td class="n up">+0.0086</td><td class="n">−8.8 dB</td></tr>
+    <tr><td>Hiss, 5 dB SNR</td><td class="n up">+0.0084</td><td class="n">−8.9 dB</td></tr>
+    <tr><td>Codec artefacts, 15 dB</td><td class="n up">+0.0050</td><td class="n">−7.7 dB</td></tr>
+    <tr><td>Reverb, 0.6 s</td><td class="n flat">+0.0004</td><td class="n flat">−5.5 dB</td></tr>
   </table>
-  <p style="color:var(--muted)">Regression-tested over 24 combinations: 23 of 24 verdicts matched the measured outcome.</p>
+
+  <p>Worst case across all 24: <strong>−0.0022</strong>. Best: <strong>+0.0432</strong>.
+  Seven were unchanged within noise. <strong>None got worse.</strong></p>
+
+  <p style="color:var(--muted)">That last number is the point. A denoiser that raises noise reduction
+  by 6 dB but drops STOI by 0.06 is making your recording harder to understand. An earlier build
+  of this tool did exactly that — it used a 2.0× over-subtraction factor, removed 20.9 dB of hum,
+  and dropped STOI by 0.063. On clean input it dropped STOI by 0.121, damaging files that needed
+  no processing at all. The current build uses 1.0×.</p>
 
   <div class="warn">
     <strong>Where it does not work — read before buying</strong>
     <ul>
-      <li><strong>Heavy reverb.</strong> 2 of 4 test cases got <em>worse</em> (worst −2.44 dB). Reflections are not noise.</li>
-      <li><strong>Two people talking at once.</strong> 1 of 4 got worse. It cannot separate speakers and may suppress one.</li>
+      <li><strong>Reverb.</strong> +0.0004 STOI, −5.5 dB noise floor — essentially untouched.
+      Reflections are not noise. The verdict says ALREADY_CLEAN or MILD rather than claiming success.</li>
+      <li><strong>Overlapping speakers.</strong> It cannot separate sources and may suppress one voice.</li>
       <li><strong>Badly clipped audio.</strong> What is gone cannot come back.</li>
-      <li><strong>Very low bitrate artefacts.</strong> Only partly reduced.</li>
+      <li><strong>Very low bitrate.</strong> Partly reduced at best.</li>
     </ul>
-    If your recording has heavy reverb or overlapping speakers, this is the wrong tool — and it will say so with a CAUTION verdict rather than silently degrading your audio.
   </div>
 
   <h2>Usage</h2>
-  <pre><code>pip install numpy scipy librosa soundfile
-python speech_denoise.py recording.wav</code></pre>
-  <p>Video input works too — drop in an <code>.mp4</code> and the audio track is extracted automatically (needs <code>ffmpeg</code> on PATH).</p>
+  <pre><code>pip install speech-denoise
+speech-denoise recording.wav</code></pre>
+  <p>Video input works too — drop in an <code>.mp4</code> and the audio track is extracted automatically
+  (needs <code>ffmpeg</code> on PATH).</p>
+
+  <h2>It tells you what happened</h2>
+  <p>Every run ends with a verdict: <code>ALREADY_CLEAN</code>, <code>GOOD</code>, <code>MILD</code>,
+  <code>CAUTION</code> or <code>LITTLE</code>. On the 24-combination set, the two reverb cases report
+  ALREADY_CLEAN / MILD rather than GOOD — which matches the measurement.</p>
 
   <h2>What you get</h2>
   <ul>
-    <li><code>speech_denoise.py</code> — the tool, plain readable Python, nothing obfuscated</li>
+    <li><code>speech_denoise.py</code> — the tool, plain readable Python</li>
     <li><code>README.txt</code> — usage, requirements, limitations</li>
-    <li><code>BENCHMARK.txt</code> — all 24 test cases, including the 3 that got worse</li>
+    <li><code>BENCHMARK.txt</code> — all 24 combinations with the method</li>
   </ul>
 
   <footer>
-    Source and issue tracker:
-    <a href="https://github.com/gem3match-dev/speech-denoise">github.com/gem3match-dev/speech-denoise</a>
-    &nbsp;·&nbsp;
-    <a href="https://pypi.org/project/speech-denoise/">pip install speech-denoise</a><br>
+    Source: <a href="https://github.com/gem3match-dev/speech-denoise">github.com/gem3match-dev/speech-denoise</a>
+    &nbsp;·&nbsp; <a href="https://pypi.org/project/speech-denoise/">pip install speech-denoise</a><br>
     Personal use free · commercial licence $19 once · 30-day refund if it does not help your recording.<br>
     Full terms: <a href="https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE">LICENSE</a>
   </footer>

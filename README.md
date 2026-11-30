@@ -1,13 +1,30 @@
-# SpeechDenoise
+# speech-denoise
 
-Remove mains hum, fan noise and hiss from speech recordings. One Python file, no account, nothing uploaded — the audio never leaves your machine.
+Remove mains hum, fan noise and hiss from speech recordings. One command, no server, nothing uploaded — the audio never leaves your machine.
 
 ```bash
-pip install numpy scipy librosa soundfile
-python speech_denoise.py recording.wav
+pip install speech-denoise
+speech-denoise recording.wav
 ```
 
 Video input works too — drop in an `.mp4` and the audio track is extracted automatically (needs `ffmpeg` on PATH).
+
+---
+
+## Free for personal use. Pay once if it earns you money.
+
+The code is the same either way. There is no crippled version, no file limit, no watermark, no account.
+
+| | |
+|---|---|
+| **Personal use** | Free. Your own recordings, study, teaching, hobby projects with no revenue. |
+| **Commercial use** | $19 once. Client work, paid podcasts and channels, audio for a product you sell, anything done as part of a job. |
+
+[Commercial licence — $19](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
+
+Students, teachers and non-profits: write to longjiao1986@vip.qq.com and a free commercial licence is normally granted.
+
+Full terms: [LICENSE](https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE)
 
 ---
 
@@ -25,17 +42,17 @@ Real speech at 5 dB SNR, band by band:
 
 Overall SNR **5.0 → 14.7 dB**. The speech band moves by 0.6 dB. Nothing in 300–3400 Hz is synthesised or regenerated — it is filtered.
 
-Across 24 combinations (4 voices × 6 noise conditions), average gain **+7.10 dB**, worst case **−2.44 dB**, **21 of 24 improved**.
+Across 24 combinations (4 voices × 6 noise conditions): average gain **+7.10 dB**, worst case **−2.44 dB**, **21 of 24 improved**.
 
 ---
 
 ## It tells you when it did not work
 
-Every run ends with a verdict, computed by comparing the noise floor drop against how much the speech band moved:
+Every run ends with a verdict, computed from the noise-floor drop versus how far the speech band moved:
 
 | Verdict | Meaning |
 |---|---|
-| `ALREADY_CLEAN` | Noise floor was already 35+ dB below the speech band. Nothing to remove. |
+| `ALREADY_CLEAN` | Noise floor already 35+ dB below the speech band. Nothing to remove. |
 | `GOOD` | Noise floor dropped ≥3 dB, speech band moved <1.5 dB. |
 | `MILD` | Noise floor dropped 1–3 dB. Listen first. |
 | `CAUTION` | The speech band itself moved down >1.5 dB. Heavy reverb or overlapping speakers — listen before using. |
@@ -45,16 +62,40 @@ Regression-tested over 24 combinations: **23 of 24 verdicts matched the measured
 
 ---
 
+## Usage
+
+```bash
+# process one file
+speech-denoise recording.wav
+
+# write to a specific output
+speech-denoise recording.wav cleaned.wav
+
+# report only, no output file
+speech-denoise --report recording.wav
+
+# video input
+speech-denoise interview.mp4
+```
+
+Or as a module:
+
+```bash
+python -m speech_denoise recording.wav
+```
+
+---
+
 ## Where it does not work
 
-Read this before buying.
+Read this before installing.
 
-- **Heavy reverb.** 2 of 4 test cases got *worse* (worst: −2.44 dB). Reflections are not noise; removing them damages the speech.
+- **Heavy reverb.** 2 of 4 test cases got *worse* (worst −2.44 dB). Reflections are not noise; removing them damages the speech.
 - **Two people talking at once.** 1 of 4 cases got worse. It cannot separate speakers and will sometimes suppress one.
 - **Badly clipped recordings.** What's gone cannot come back.
 - **Very low bitrate codec artefacts.** Only partly reduced.
 
-If your recording has heavy reverb or overlapping speakers, this is the wrong tool — and it will tell you so with a `CAUTION` verdict rather than silently degrading your audio.
+If your recording has heavy reverb or overlapping speakers, this is the wrong tool — and it will say so with a `CAUTION` verdict rather than silently degrading your audio.
 
 ---
 
@@ -76,16 +117,12 @@ A fixed preset cannot handle a folder where some files are clean and some are no
 
 16-bit PCM WAV at the original sample rate, loudness-matched to the input, peak-limited to avoid clipping.
 
-## Files
-
-- `speech_denoise.py` — the tool, plain readable Python, nothing obfuscated
-- `README.txt` — same content as this page, plain text
-- `BENCHMARK.txt` — all 24 test cases, including the ones that got worse
-
 ## Requirements
 
-Python 3.9+, `numpy`, `scipy`, `librosa`, `soundfile`. `ffmpeg` optional, for video input.
+Python 3.9+, `numpy`, `scipy`, `librosa`, `soundfile`. `ffmpeg` optional for video input.
+
+Everything runs locally. No account, no API key, no upload.
 
 ## Licence
 
-Use it on any number of your own or client projects. Don't resell or redistribute the source as a product.
+MIT. Use it on any number of your own or client projects.

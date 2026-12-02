@@ -1,5 +1,7 @@
 # speech-denoise
 
+> Other tools I sell, each with its measurement table: https://gem3match-dev.github.io/built-and-measured/
+
 Remove background noise from audio recordings — static, mains hum, fan noise, hiss, air-conditioning rumble. Tuned so the speech stays intelligible instead of going muddy. One command, no server, nothing uploaded — the audio never leaves your machine.
 
 ```bash

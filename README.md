@@ -78,7 +78,7 @@ Four real recordings (two male, two female), six noise conditions, measured with
 | Reverb, 0.6 s | −0.0028 | −5.5 dB |
 
 **Across all 24: average ΔSTOI +0.0105, worst case −0.0138, best +0.0432.**
-**18 improved · 5 unchanged · 1 worse.**
+**19 improved / 5 worse.** All 5 regressions are reverb or codec artefacts.
 
 That last number is the point. A denoiser that raises the noise reduction by 6 dB but drops STOI by 0.06 is making your recording harder to understand. This one does not.
 

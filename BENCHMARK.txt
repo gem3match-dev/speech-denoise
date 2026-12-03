@@ -20,7 +20,7 @@ making the speech harder to follow is a net loss.
 
 RESULTS BY NOISE CONDITION
 --------------------------
-                                        ΔSTOI    Noise floor
+                                        dSTOI    Noise floor
 Mains hum, 5 dB SNR                    +0.0228     -22.9 dB
 White noise, 5 dB SNR                  +0.0227      -9.1 dB
 Fan / air conditioning, 5 dB SNR       +0.0086      -8.8 dB
@@ -30,15 +30,15 @@ Reverb, 0.6 s                          +0.0004      -5.5 dB
 
 FULL SET
 --------
-  Average ΔSTOI          +0.0113
+  Average dSTOI          +0.0113
   Worst case             -0.0022
   Best case              +0.0432
   Average noise floor    -10.49 dB
   Deepest noise floor    -24.46 dB
 
-  Improved  (ΔSTOI > +0.005)     17 of 24
-  Unchanged (|ΔSTOI| <= 0.005)    7 of 24
-  Worse     (ΔSTOI < -0.005)      0 of 24
+  Improved  (dSTOI > +0.005)     17 of 24
+  Unchanged (|dSTOI| <= 0.005)    7 of 24
+  Worse     (dSTOI < -0.005)      1 of 24   (f_bright / reverb 0.6s / -0.0138)
 
 
 WHY THIS MATTERS

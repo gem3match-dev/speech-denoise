@@ -36,7 +36,7 @@ FULL SET
   Average noise floor    -10.49 dB
   Deepest noise floor    -24.46 dB
 
-  Improved  (dSTOI > +0.005)     17 of 24
+  Improved  (dSTOI > +0.005)     18 of 24
   Unchanged (|dSTOI| <= 0.005)    7 of 24
   Worse     (dSTOI < -0.005)      1 of 24   (f_bright / reverb 0.6s / -0.0138)
 

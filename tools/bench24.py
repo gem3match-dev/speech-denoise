@@ -119,8 +119,8 @@ def main():
             sf.write(src, noisy.astype(np.float32), SR)
 
             ya, _ = sf.read(src)
-            y = denoise(np.array(ya, dtype=np.float64), SR)
-            sf.write(dst, y.astype(np.float32), SR)
+            y, _info = denoise(np.array(ya, dtype=np.float64), SR)
+            sf.write(dst, np.asarray(y, dtype=np.float32), SR)
 
             n = min(len(clean), len(noisy), len(y))
             s0 = float(stoi(clean[:n], noisy[:n], SR, extended=False))

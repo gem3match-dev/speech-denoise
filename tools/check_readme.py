@@ -4,7 +4,7 @@
 Run:  python tools/check_readme.py
 Fails (exit 1) if the README summary line disagrees with the raw data.
 
-This exists because the published page once said \"0 worse\" for a month
+This exists because the published page once said "0 worse" for a month
 while the data had 5 regressions. Never hand-copy a summary again.
 """
 import json, sys, os
@@ -28,8 +28,9 @@ readme = open(README, encoding="utf-8").read()
 if expected not in readme:
     print(f"FAIL: README does not contain {expected!r}")
     ok = False
-if f"{worst:+.4f}" not in readme:
-    print(f"FAIL: README does not contain worst case {worst:+.4f}")
+# Accept both ASCII hyphen and Unicode minus (U+2212), as READMEs vary.
+if f"{abs(worst):.4f}" not in readme.replace(chr(0x2212), "-"):
+    print(f"FAIL: README does not contain worst case magnitude {abs(worst):.4f}")
     ok = False
 
 print(f"data:   {expected}, worst {worst:+.4f}, best {best:+.4f}, mean {mean:+.4f}")

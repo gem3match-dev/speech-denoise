@@ -19,10 +19,17 @@ Video input works too — drop in an `.mp4` and the audio track is extracted aut
 
 The code is the same either way. There is no crippled version, no file limit, no watermark, no account.
 
-| | |
-|---|---|
-| **Personal use** | Free. Your own recordings, study, teaching, hobby projects with no revenue. |
-| **Commercial use** | $9 once. Client work, paid podcasts and channels, audio for a product you sell, anything done as part of a job. |
+| | Free | Licensed ($9 once) |
+|---|---|---|
+| Measure a file (`--report`) | yes | yes |
+| Save the cleaned audio | no | yes |
+| Podcast loudness mode | no | yes |
+| File limit | — | none |
+| Subscription | — | none, ever |
+
+The measurement is free and unlimited: run `--report` on anything and you get the
+full SNR table for your own recording, including the cases where it hurts. What
+the licence buys is the cleaned file itself.
 
 [Commercial licence — $9](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
 

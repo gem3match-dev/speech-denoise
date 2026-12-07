@@ -25,7 +25,7 @@ N_FFT = 1024
 HOP = 256
 SR = 16000
 
-__version__ = "2.2.3"
+__version__ = "2.2.4"
 
 
 # ---------------------------------------------------------------- WAV I/O ---
@@ -384,6 +384,10 @@ def licence_valid(key, product="speech-denoise"):
 LICENCE_FILE = os.path.join(os.path.expanduser("~"), ".speech-denoise.key")
 VERIFIED_FILE = os.path.join(os.path.expanduser("~"), ".speech-denoise.verified")
 GUMROAD_VERIFY = "https://api.gumroad.com/v2/licenses/verify"
+# Gumroad requires product_id rather than product_permalink for every product
+# created on or after 2023-01-09. This product was created 2026-11-30, so the
+# permalink form returns 404 for a valid key.
+GUMROAD_PRODUCT_ID = "gRYze7SwKZeo-iXRwiAl8g=="
 GUMROAD_PERMALINK = "hyotu"
 
 
@@ -400,7 +404,7 @@ def _gumroad_verify(key):
     import urllib.error
 
     body = urllib.parse.urlencode({
-        "product_permalink": GUMROAD_PERMALINK,
+        "product_id": GUMROAD_PRODUCT_ID,
         "license_key": key,
         "increment_uses_count": "false",
     }).encode()

@@ -23,7 +23,7 @@ if os.path.exists(README):
 
 setup(
     name="speech-denoise",
-    version="2.2.3",
+    version="2.2.4",
     description=(
         "Remove background noise from audio, or clean up a whole podcast "
         "episode to -16 LUFS / -1.5 dBTP in one command."

@@ -289,7 +289,25 @@ def main():
 
     report_only = "--report" in args
     podcast = "--podcast" in args
-    args = [a for a in args if not a.startswith("--")]
+
+    # Separate flags from positional paths. Anything starting with a dash that we
+    # do not recognise is an error: previously "-o out.wav" was silently treated
+    # as two positionals, so the output landed in a file literally named "-o" and
+    # the name the user asked for was never written.
+    known_flags = {"--report", "--podcast", "--help", "-h", "--version",
+                   "--machine", "--licence"}
+    positional = []
+    for a in args:
+        if a in known_flags:
+            continue
+        if a.startswith("-") and a != "-":
+            print("unknown option: %s" % a)
+            print("")
+            print(USAGE)
+            return 2
+        positional.append(a)
+
+    args = positional
 
     if not args:
         print(USAGE)
@@ -320,10 +338,33 @@ def main():
 
     dst = args[1] if len(args) > 1 else None
     print("processing ...")
+
+    # Every failure a buyer can realistically hit gets a sentence instead of a
+    # traceback, and a non-zero exit so scripts notice.
     try:
         info = process_file(src, dst, report_only=report_only)
     except RuntimeError as e:
         print("error: %s" % e)
+        return 1
+    except EOFError:
+        print("error: %s is empty or truncated — there is no audio in it." % src)
+        return 1
+    except OSError as e:
+        if "RIFF" in str(e) or "wave" in type(e).__module__:
+            print("error: %s does not look like a WAV file. If it is MP3, M4A or "
+                  "MP4, the tool needs ffmpeg on PATH to read it." % src)
+        elif "Permission denied" in str(e):
+            print("error: cannot write to that destination — the folder is "
+                  "not writable. Try a different output path.")
+        else:
+            print("error: %s" % e)
+        return 1
+    except Exception as e:
+        kind = type(e).__name__
+        if kind in ("WaveError", "Error") or "not a wave" in str(e).lower():
+            print("error: %s is not a readable WAV file." % src)
+        else:
+            print("error: could not process %s (%s: %s)" % (src, kind, e))
         return 1
 
     print("")

@@ -1,45 +1,19 @@
-"""
-Build script.
+"""Build script for the pure-Python package.
 
-Two paths:
-  1. core.c present  -> compile C directly. End users installed from sdist
-                        never need Cython, just a C compiler.
-  2. only core.pyx   -> cythonize locally.
+The 2.0.0 line shipped a Cython extension (core.pyx). That meant buyers needed a
+compiler toolchain before they could hear anything, and the file they paid for
+was not the file PyPI installed. 2.2 dropped the extension: WAV reading is the
+stdlib `wave` module and the STFT is a hand-written radix-2 FFT, so numpy is the
+only dependency.
 
-The package is a single module inside the speech_denoise/ directory.
+core.pyx is kept in the repository for history only and is not built.
 """
 
 import os
-from setuptools import setup, Extension
-import numpy
+
+from setuptools import setup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-
-HAVE_C = os.path.exists(os.path.join(HERE, "core.c"))
-HAVE_PYX = os.path.exists(os.path.join(HERE, "core.pyx"))
-
-if HAVE_C:
-    ext_modules = [
-        Extension(
-            "speech_denoise.core",
-            sources=[os.path.join(HERE, "core.c")],
-            include_dirs=[numpy.get_include()],
-        )
-    ]
-elif HAVE_PYX:
-    from Cython.Build import cythonize
-    ext_modules = cythonize(
-        [Extension("speech_denoise.core",
-                   sources=[os.path.join(HERE, "core.pyx")],
-                   include_dirs=[numpy.get_include()])],
-        compiler_directives={
-            "language_level": "3",
-            "boundscheck": False,
-            "wraparound": False,
-        },
-    )
-else:
-    raise SystemExit("Neither core.c nor core.pyx found next to setup.py.")
 
 README = os.path.join(HERE, "README.md")
 long_desc = ""
@@ -49,7 +23,7 @@ if os.path.exists(README):
 
 setup(
     name="speech-denoise",
-    version="2.0.0",
+    version="2.2.2",
     description=(
         "Remove background noise from audio, or clean up a whole podcast "
         "episode to -16 LUFS / -1.5 dBTP in one command."
@@ -59,17 +33,11 @@ setup(
     author="Chengjiao Long",
     license="Free for personal use; commercial licence USD 9",
     python_requires=">=3.9",
-    py_modules=["speech_denoise"],
-    ext_modules=ext_modules,
-    install_requires=[
-        "numpy>=1.21",
-        "scipy>=1.9",
-        "librosa>=0.10",
-        "soundfile>=0.12",
-    ],
+    packages=["speech_denoise"],
+    install_requires=["numpy>=1.21"],
     entry_points={
         "console_scripts": [
-            "speech-denoise=speech_denoise:main",
+            "speech-denoise=speech_denoise:cli",
         ],
     },
     classifiers=[

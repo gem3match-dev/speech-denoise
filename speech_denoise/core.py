@@ -25,7 +25,7 @@ N_FFT = 1024
 HOP = 256
 SR = 16000
 
-__version__ = "2.2.4"
+__version__ = "2.2.6"
 
 
 # ---------------------------------------------------------------- WAV I/O ---
@@ -345,7 +345,7 @@ def _print_licence_wall():
     print("")
     print("  Free mode: the file was measured but not written.")
     print("  Saving the cleaned audio needs a commercial licence - $9, one-time,")
-    print("  no subscription: https://longjiao5.gumroad.com/l/hyotu")
+    print("  no subscription: https://buy.polar.sh/polar_cl_5ysGpnLdAo4YbX2HOdFJjiU1mc96R9GZCAVI31BMLHE")
     print("")
     print("  Activate on this machine:")
     print("    speech-denoise --machine           # prints your machine id")
@@ -383,12 +383,56 @@ def licence_valid(key, product="speech-denoise"):
 
 LICENCE_FILE = os.path.join(os.path.expanduser("~"), ".speech-denoise.key")
 VERIFIED_FILE = os.path.join(os.path.expanduser("~"), ".speech-denoise.verified")
+# Polar (merchant of record) — the current sales channel.
+POLAR_VALIDATE = "https://api.polar.sh/v1/customer-portal/license-keys/validate"
+POLAR_ORG_ID = "41aaca9a-b795-462e-8a68-96fe2610fa9d"
+
+# Gumroad — kept because earlier buyers hold keys from there.
 GUMROAD_VERIFY = "https://api.gumroad.com/v2/licenses/verify"
 # Gumroad requires product_id rather than product_permalink for every product
 # created on or after 2023-01-09. This product was created 2026-11-30, so the
 # permalink form returns 404 for a valid key.
 GUMROAD_PRODUCT_ID = "gRYze7SwKZeo-iXRwiAl8g=="
 GUMROAD_PERMALINK = "hyotu"
+
+
+def _polar_verify(key):
+    """Check a Polar licence key. Returns True, False, or None if unreachable.
+
+    Polar's customer-portal validate endpoint is public — no API token needed,
+    only the organisation id and the key. A 404 means the key does not exist,
+    which is a verdict rather than a network error.
+    """
+    import json
+    import urllib.request
+    import urllib.error
+
+    body = json.dumps({"key": key, "organization_id": POLAR_ORG_ID}).encode()
+    # Cloudflare in front of api.polar.sh answers 403 (error 1010) to the default
+    # "Python-urllib/3.x" agent, so identify as an ordinary client.
+    req = urllib.request.Request(POLAR_VALIDATE, data=body, method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json",
+                 "User-Agent": "speech-denoise/%s" % __version__})
+
+    proxies = {}
+    for scheme in ("https", "http"):
+        val = os.environ.get(scheme + "_proxy") or os.environ.get(scheme.upper() + "_PROXY")
+        if val:
+            proxies[scheme] = val
+    opener = (urllib.request.build_opener(urllib.request.ProxyHandler(proxies))
+              if proxies else urllib.request.build_opener())
+
+    try:
+        with opener.open(req, timeout=10) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        return None
+    except Exception:
+        return None
+
+    return data.get("status") == "granted"
 
 
 def _gumroad_verify(key):
@@ -466,13 +510,24 @@ def _stored_licence():
     except Exception:
         pass
 
-    if _gumroad_verify(key) is True:
-        try:
-            with open(VERIFIED_FILE, "w", encoding="utf-8") as f:
-                f.write(key)
-        except OSError:
-            pass
-        return key
+    # Two sales channels, in order of recency. Polar is the current one; Gumroad
+    # stays because earlier buyers hold keys bought there. Neither result is
+    # cached unless it is a definite yes, so a temporary outage does not lock
+    # anybody out permanently.
+    for verify in (_polar_verify, _gumroad_verify):
+        verdict = verify(key)
+        if verdict is True:
+            try:
+                with open(VERIFIED_FILE, "w", encoding="utf-8") as f:
+                    f.write(key)
+            except OSError:
+                pass
+            return key
+        if verdict is False:
+            # A definite rejection from this channel; try the next one before
+            # concluding the key is bad.
+            continue
+        # verdict is None: the network failed. Do not cache, do not reject.
     return None
 
 
@@ -502,11 +557,16 @@ def main(argv):
         except Exception:
             pass
         if not ok:
-            verdict = _gumroad_verify(key)
-            if verdict is True:
-                ok, how = True, "Gumroad purchase"
-            elif verdict is None:
-                print("could not reach Gumroad to check this key.")
+            verdicts = []
+            for verify, label in ((_polar_verify, "Polar purchase"),
+                                  (_gumroad_verify, "Gumroad purchase")):
+                v = verify(key)
+                verdicts.append(v)
+                if v is True:
+                    ok, how = True, label
+                    break
+            if not ok and all(v is None for v in verdicts):
+                print("could not reach the licence server to check this key.")
                 print("Check the connection and run the command again. Nothing was stored.")
                 return 1
         if ok:
@@ -520,7 +580,7 @@ def main(argv):
             print("licence accepted (%s)" % how)
             print("stored in " + LICENCE_FILE)
             return 0
-        print("licence rejected - Gumroad has no sale for this key")
+        print("licence rejected - no Polar or Gumroad sale found for this key")
         print("machine id: " + machine_fingerprint())
         return 1
 

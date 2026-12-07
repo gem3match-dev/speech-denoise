@@ -15,12 +15,37 @@ Video input works too — drop in an `.mp4` and the audio track is extracted aut
 
 ---
 
-## Free for personal use. Pay once if it earns you money.
+## Measuring is free. Saving the file needs a licence.
 
-The code is the same either way. There is no crippled version, no file limit, no watermark, no account.
+Run `--report` on anything, as often as you like. You get the full SNR table for
+your own recording, including the case where the tool makes it worse.
 
-| | Free | Licensed ($9 once) |
+| | Free | Licence — $15 once |
 |---|---|---|
+| Measure a file (`--report`) | yes | yes |
+| Save the cleaned audio | no | yes |
+| Podcast loudness mode | no | yes |
+| File limit | — | none |
+| Subscription | — | never |
+
+Writing the file is the part that took the work and the part you keep. The
+measurement is there so you can decide before paying, on your own audio, not on
+my sample.
+
+[Licence — $15](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
+
+Buy it, then activate on the machine you use:
+
+```
+speech-denoise --licence <key from your Gumroad receipt>
+```
+
+Students, teachers and non-profits: write to longjiao1986@vip.qq.com and a free
+licence is normally granted.
+
+Full terms: [LICENSE](https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE)
+
+---|---|---|
 | Measure a file (`--report`) | yes | yes |
 | Save the cleaned audio | no | yes |
 | Podcast loudness mode | no | yes |

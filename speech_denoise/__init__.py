@@ -36,7 +36,7 @@ from .core import (  # noqa: F401
     quality_report,
 )
 
-__version__ = "2.2.6"
+__version__ = "4.0.0"
 
 
 def cli():

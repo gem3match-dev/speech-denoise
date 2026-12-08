@@ -15,36 +15,34 @@ Video input works too — drop in an `.mp4` and the audio track is extracted aut
 
 ---
 
-## Free for personal use. $9 if it earns you money.
+## Measure free. Save with a licence.
 
-Every build does the same thing. There is one version of the code: no file
-limit, no watermark, no account, nothing switched off. What the $9 buys is
-permission, not features.
+`--report` runs on anything, as often as you like, with no key. What the $9
+licence covers is writing the cleaned file and the podcast pass.
 
-| | Personal use | Commercial use |
+| | No key | Licence — $9 once |
 |---|---|---|
 | Measure a file (`--report`) | yes | yes |
-| Save the cleaned audio | yes | yes |
-| Podcast loudness mode (`--podcast`) | yes | yes |
-| Your own recordings, study, teaching, hobby | yes | — |
-| Client work, paid podcasts, audio in a product you sell | — | yes |
-| Price | free | $9 once |
+| Save the cleaned audio | no | yes |
+| Podcast loudness mode (`--podcast`) | no | yes |
+| File limit | — | none |
+| Subscription | — | none, ever |
 
-Run `--report` on anything, as often as you like. You get the full SNR table
-for your own recording, including the case where the tool makes it worse.
-The measurement is free so you can decide on your own audio rather than my
-sample.
+When you run it without a key on a file you want to save, it prints what is
+missing and exits without writing anything. It does not silently downgrade the
+output or leave a half-written file behind.
 
-**Where the line is.** If the audio ends up in something you were paid for -
-a client video, a monetised podcast, an app you sell - that is commercial use
-and it needs a licence. If it is your own recording, a class, a hobby project,
-or you are evaluating the tool, it does not. Client work is the case people
-usually ask about; that one is commercial.
+**One build does not ask for a key.** Version 2.2.1 on PyPI was published
+before the check existed, so `pip install speech-denoise` from that release
+will write files without asking. Everything in this repo asks. If you pin 2.2.1
+because it happens to be free, you are using it outside the licence - that is
+between you and your conscience, not a feature.
 
-**A note on the current PyPI build.** Version 2.2.1 on PyPI predates the key
-check, so `pip install speech-denoise` will not ask you for anything. Do not
-read that as permission to use it commercially. The licence is permission, not
-a lock, and the absence of a lock is not the absence of the agreement.
+**Where the line is.** Personal use - your own recordings, study, teaching, a
+hobby project - the measurement is free and you can keep the output under the
+trial terms. Commercial use is client work, a monetised podcast or channel,
+audio inside a product you sell, anything delivered as part of a job. That is
+what the $9 is for.
 
 [Licence — $9](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
 

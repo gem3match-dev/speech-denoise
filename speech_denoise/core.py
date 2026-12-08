@@ -345,7 +345,7 @@ def _print_licence_wall():
     print("")
     print("  Free mode: the file was measured but not written.")
     print("  Saving the cleaned audio needs a commercial licence - $9, one-time,")
-    print("  no subscription: https://buy.polar.sh/polar_cl_5ysGpnLdAo4YbX2HOdFJjiU1mc96R9GZCAVI31BMLHE")
+    print("  no subscription: https://longjiao5.gumroad.com/l/hyotu")
     print("")
     print("  Activate on this machine:")
     print("    speech-denoise --machine           # prints your machine id")

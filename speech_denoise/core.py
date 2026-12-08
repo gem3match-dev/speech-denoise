@@ -6,6 +6,11 @@ One file, one dependency: numpy. Nothing is uploaded, nothing phones home.
     python speech_denoise.py noisy.wav
     python speech_denoise.py noisy.wav clean.wav
     python speech_denoise.py --report noisy.wav
+    python speech_denoise.py --podcast episode.wav
+
+--report measures without writing. --podcast denoises, then normalises to
+-16 LUFS / -1.5 dBTP and writes 48 kHz FLAC ready to upload. Both --podcast
+and writing the cleaned file need a licence; --report does not.
 
 Why the dependency list is this short: the shipped 2.0.0 build needed librosa
 and soundfile, which pull in numba, llvmlite and a compiler toolchain. Every one
@@ -14,9 +19,11 @@ reading is the stdlib `wave` module, the STFT is a hand-written radix-2 FFT, and
 ffmpeg stays optional and only used for video input and loudness.
 """
 import os
+import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import wave
 
 import numpy as np
@@ -484,6 +491,107 @@ def _gumroad_verify(key):
     return True
 
 
+# ------------------------------------------------------------- podcast mode ---
+PODCAST_LUFS = "-16"
+PODCAST_TP = "-1.5"
+
+
+def _measure_loudnorm(ffmpeg, path):
+    """First pass: ffmpeg prints what it measured as JSON on stderr."""
+    import json as _json
+    import re
+    filt = ("loudnorm=I=%s:TP=%s:LRA=11:print_format=json"
+            % (PODCAST_LUFS, PODCAST_TP))
+    r = subprocess.run([ffmpeg, "-hide_banner", "-i", path, "-af", filt,
+                        "-f", "null", "-"],
+                       capture_output=True, text=True,
+                       encoding="utf-8", errors="ignore")
+    m = re.search(r'\{[^{}]*"input_i"[^{}]*\}', r.stderr or "", re.S)
+    if not m:
+        return None
+    try:
+        return _json.loads(m.group(0))
+    except Exception:
+        return None
+
+
+def _verify_loudness(ffmpeg, path):
+    """Second read: what the file actually measures after the pass."""
+    import re
+    r = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", path, "-af",
+         "loudnorm=I=%s:TP=%s:print_format=summary" % (PODCAST_LUFS, PODCAST_TP),
+         "-f", "null", "-"],
+        capture_output=True, text=True, encoding="utf-8", errors="ignore")
+    out = {}
+    for key, pat in [("lufs", r"Input Integrated:\s*(-?[\d.]+)"),
+                     ("tp", r"Input True Peak:\s*(-?[\d.]+)"),
+                     ("lra", r"Input LRA:\s*(-?[\d.]+)")]:
+        m = re.search(pat, r.stderr or "")
+        if m:
+            out[key] = float(m.group(1))
+    return out
+
+
+def process_podcast(src, dst=None):
+    """Denoise, then normalise to the delivery spec.
+
+    Returns (dst_path, measured_before, measured_after). Uses the stdlib wave
+    module for the intermediate WAV rather than soundfile, so this stays inside
+    the numpy-only dependency list.
+    """
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        raise RuntimeError("podcast mode needs ffmpeg on PATH")
+
+    tmpdir = tempfile.mkdtemp(prefix="sd-podcast-")
+    try:
+        # Read through the same path the denoiser uses, so mp4/m4a still work.
+        wav = src
+        if not src.lower().endswith(".wav"):
+            wav = os.path.join(tmpdir, "in.wav")
+            extract_audio(src, wav)
+
+        y, rate = read_wav(wav)
+        cleaned = denoise(y, rate)[0]
+
+        peak = float(np.max(np.abs(cleaned))) if cleaned.size else 0.0
+        if peak > 0:
+            cleaned = cleaned / peak * 0.95
+
+        mid = os.path.join(tmpdir, "denoised.wav")
+        write_wav(mid, cleaned, rate)
+
+        before = _measure_loudnorm(ffmpeg, mid)
+        if not before:
+            raise RuntimeError("ffmpeg loudnorm did not report measurements")
+
+        if dst is None:
+            base = os.path.splitext(os.path.basename(src))[0]
+            dst = os.path.join(os.path.dirname(os.path.abspath(src)),
+                               base + ".publish.flac")
+
+        filt = ("loudnorm=I=%s:TP=%s:LRA=11:measured_I=%s:measured_TP=%s:"
+                "measured_LRA=%s:measured_thresh=%s:offset=%s:linear=true"
+                % (PODCAST_LUFS, PODCAST_TP,
+                   before.get("input_i"), before.get("input_tp"),
+                   before.get("input_lra"), before.get("input_thresh"),
+                   before.get("target_offset", "0")))
+
+        r = subprocess.run([ffmpeg, "-hide_banner", "-y", "-i", mid,
+                            "-af", filt, "-ar", "48000",
+                            "-c:a", "flac", "-sample_fmt", "s32", dst],
+                           capture_output=True, text=True,
+                           encoding="utf-8", errors="ignore")
+        if r.returncode != 0:
+            raise RuntimeError("ffmpeg failed: " + (r.stderr or "")[-400:])
+
+        after = _verify_loudness(ffmpeg, dst)
+        return dst, before, after
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 def _stored_licence():
     """True when this machine holds a usable licence.
 
@@ -585,7 +693,9 @@ def main(argv):
         return 1
 
     report_only = "--report" in argv
-    known_flags = {"--report", "--help", "-h", "--version", "--machine", "--licence"}
+    podcast_mode = "--podcast" in argv
+    known_flags = {"--report", "--podcast", "--help", "-h", "--version",
+                   "--machine", "--licence"}
     args = []
     for a in argv[1:]:
         if a in known_flags:
@@ -647,6 +757,28 @@ def main(argv):
         if not licensed:
             _print_licence_wall()
             return 3
+
+        if podcast_mode:
+            # Denoise + loudness pass. process_podcast re-reads the source
+            # itself so video containers go through the same extract path.
+            dst = args[1] if len(args) > 1 else None
+            try:
+                out_path, before, after = process_podcast(src, dst)
+            except Exception as e:
+                print("error: %s" % e)
+                return 1
+            print("")
+            print("Podcast pass")
+            print("  target   %s LUFS, %s dBTP true peak"
+                  % (PODCAST_LUFS, PODCAST_TP))
+            if before:
+                print("  before   %s LUFS, %s dBTP"
+                      % (before.get("input_i", "?"), before.get("input_tp", "?")))
+            if after:
+                print("  after    %.1f LUFS, %.1f dBTP"
+                      % (after.get("lufs", 0.0), after.get("tp", 0.0)))
+            print("  wrote    %s" % out_path)
+            return 0
 
         dst = args[1] if len(args) > 1 else base + "_denoised.wav"
         # Check writability before handing the path to wave.open: opening a file

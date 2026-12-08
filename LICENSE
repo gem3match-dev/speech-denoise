@@ -13,8 +13,13 @@ You may use SpeechDenoise at no cost for anything that does not earn money:
   - hobby podcasts or channels with no revenue
   - evaluating whether it works on your audio
 
-No registration, no key, no limits on file count. The code on PyPI and GitHub
-is the same code as the paid version.
+No registration, no key, no limits on file count. The code in this repository
+is the same code as the paid download: the personal/commercial split is a
+licence term, not a technical restriction.
+
+The build on PyPI is older - 2.2.1 was published before the licence check
+existed, so it will not ask for a key. That is the licence still applying, not
+a separate free edition.
 
 2. COMMERCIAL USE — ONE-TIME LICENCE, USD 9
 --------------------------------------------

@@ -52,23 +52,6 @@ licence is normally granted.
 
 Full terms: [LICENSE](https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE)
 
----|---|---|
-| Measure a file (`--report`) | yes | yes |
-| Save the cleaned audio | no | yes |
-| Podcast loudness mode | no | yes |
-| File limit | — | none |
-| Subscription | — | none, ever |
-
-The measurement is free and unlimited: run `--report` on anything and you get the
-full SNR table for your own recording, including the cases where it hurts. What
-the licence buys is the cleaned file itself.
-
-[Commercial licence — $9](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
-
-Students, teachers and non-profits: write to longjiao1986@vip.qq.com and a free commercial licence is normally granted.
-
-Full terms: [LICENSE](https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE)
-
 ---
 
 ## Podcast mode

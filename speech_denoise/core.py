@@ -8,9 +8,11 @@ One file, one dependency: numpy. Nothing is uploaded, nothing phones home.
     python speech_denoise.py --report noisy.wav
     python speech_denoise.py --podcast episode.wav
 
---report measures without writing. --podcast denoises, then normalises to
--16 LUFS / -1.5 dBTP and writes 48 kHz FLAC ready to upload. Both --podcast
-and writing the cleaned file need a licence; --report does not.
+--report measures without writing and needs no licence, ever.
+
+--podcast denoises, then normalises to -16 LUFS / -1.5 dBTP and writes 48 kHz
+FLAC ready to upload. It needs a licence, as does writing the cleaned file.
+$9 once: https://longjiao5.gumroad.com/l/hyotu
 
 Why the dependency list is this short: the shipped 2.0.0 build needed librosa
 and soundfile, which pull in numba, llvmlite and a compiler toolchain. Every one

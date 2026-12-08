@@ -15,24 +15,31 @@ Video input works too — drop in an `.mp4` and the audio track is extracted aut
 
 ---
 
-## Measuring is free. Saving the file needs a licence.
+## Free to measure and try. Pay if it earns you money.
 
 Run `--report` on anything, as often as you like. You get the full SNR table for
 your own recording, including the case where the tool makes it worse.
 
-| | Free | Licence — $15 once |
+| | Free to try | Licence — $9 once |
 |---|---|---|
 | Measure a file (`--report`) | yes | yes |
-| Save the cleaned audio | no | yes |
-| Podcast loudness mode | no | yes |
-| File limit | — | none |
-| Subscription | — | never |
+| Save the cleaned audio | works today, see below | yes |
+| Podcast loudness mode | works today, see below | yes |
+| Commercial use | no | yes |
+| File limit | none | none |
+| Subscription | never | never |
 
-Writing the file is the part that took the work and the part you keep. The
-measurement is there so you can decide before paying, on your own audio, not on
-my sample.
+Writing the file and the podcast pass are the work I would like to be paid for.
+The measurement is free so you can decide on your own audio rather than my
+sample.
 
-[Licence — $15](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
+**What the $9 actually is.** The build on PyPI (2.2.1) predates the key check, so
+`pip install speech-denoise` will write files without asking for one. The licence
+is not a lock on the binary — it is permission to use the tool commercially:
+client work, paid podcasts, anything delivered as part of a job. If you are using
+it that way, buy the licence. If you are not, do not.
+
+[Licence — $9](https://longjiao5.gumroad.com/l/hyotu) · 30-day refund · no subscription, no expiry
 
 Buy it, then activate on the machine you use:
 

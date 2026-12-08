@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>speech-denoise — remove background noise, or push a podcast to -16 LUFS (compiled engine)</title>
+<title>speech-denoise — remove background noise, or push a podcast to -16 LUFS </title>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gem3match-dev.github.io/speech-denoise/">
 <meta property="og:title" content="Remove background noise, or normalise a podcast to -16 LUFS">
@@ -79,15 +79,24 @@
   <p class="lede">Speech denoising for interviews and podcasts. Removes hum, fan and hiss. Runs on your machine — the audio never leaves it.</p>
 
   <a class="cta" href="https://buy.polar.sh/polar_cl_5ysGpnLdAo4YbX2HOdFJjiU1mc96R9GZCAVI31BMLHE">Get the commercial licence</a>
-  <span class="price">$15 one-time · no subscription</span>
+  <span class="price">$9 one-time · no subscription</span>
 
   <div class="licence">
-    <p><strong>Personal use is free.</strong> Install it from PyPI at no cost —
-    your own recordings, study, teaching, hobby projects with no revenue.</p>
-    <pre style="margin:12px 0 0"><code>pip install speech-denoise</code></pre>
-    <p style="margin:14px 0 0">You need the $15 licence when the output is part of work you are paid for:
-    client projects, a podcast or channel that earns money, audio for a product you sell,
-    anything done as part of a job. Same code either way.</p>
+    <p><strong>Measuring is free. Saving the file needs a licence.</strong></p>
+    <pre style="margin:12px 0 0"><code>pip install speech-denoise
+speech-denoise --report noisy.wav    # free, as often as you like</code></pre>
+    <p style="margin:14px 0 0">The report tells you what the tool would do to your recording —
+    the SNR table, the noise floor, whether it helps at all. Run it on your own audio
+    before you decide anything. That part is free and stays free.</p>
+    <p style="margin:14px 0 0"><strong>What the $9 licence unlocks:</strong> writing the cleaned
+    audio to a new file, and the <code>--podcast</code> mode that lands a whole episode at
+    −16 LUFS integrated / −1.5 dBTP true peak. That is the part that took the work,
+    and it is the part you keep.</p>
+    <p style="margin:14px 0 0">Buy it, then activate on the machine you use:</p>
+    <pre style="margin:8px 0 0"><code>speech-denoise --machine          # prints your machine id
+speech-denoise --licence KEY      # activates it</code></pre>
+    <p style="margin:14px 0 0">Personal projects with no revenue: write to
+    longjiao1986@vip.qq.com and a free licence is normally granted.</p>
   </div>
 
   <h2>If you searched for any of these</h2>
@@ -210,7 +219,7 @@ speech-denoise recording.wav</code></pre>
   <footer>
     Source: <a href="https://github.com/gem3match-dev/speech-denoise">github.com/gem3match-dev/speech-denoise</a>
     &nbsp;·&nbsp; <a href="https://pypi.org/project/speech-denoise/">pip install speech-denoise</a><br>
-    Personal use free · commercial licence $15 once · 30-day refund if it does not help your recording.<br>
+    Personal use free · commercial licence $9 once · 30-day refund if it does not help your recording.<br>
     Full terms: <a href="https://github.com/gem3match-dev/speech-denoise/blob/main/LICENSE">LICENSE</a>
   </footer>
 
